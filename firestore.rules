@@ -1,0 +1,217 @@
+rules_version = '2';
+
+// Assumed Data Model:
+//   Collection wardrobeItems/{itemId}:
+//     ownerId (string, required, immutable, == request.auth.uid)
+//     name (string, required, 1..80)
+//     category (string, required, enum: top|bottom|outerwear|dress|shoes|accessory)
+//     subCategory (string, optional, <=40)
+//     colorName (string, required, 1..32)
+//     colorHex (string, required, ^#[0-9a-fA-F]{6}$)
+//     season (string, required, enum: spring|summer|autumn|winter|all)
+//     styleTag (string, required, enum: minimalist|business|casual|street|vintage|sporty)
+//     fabric (string, optional, <=40)
+//     warmth (number, required, 1..5)
+//     wearCount (number, required, 0..10000)
+//     price (number, optional, 0..1000000)
+//     silhouette (string, optional, <=40)
+//     imageUrl (string, optional, <=250000)
+//     aiConfidence (number, optional, 0..1)
+//     createdAt (string, optional, immutable, <=40)
+//     updatedAt (string, optional, <=40)
+//
+//   Collection outfits/{outfitId}:
+//     ownerId (string, required, immutable, == request.auth.uid)
+//     title (string, required, 1..80)
+//     occasion (string, required, enum: commute|casual|date|formal|sport|travel)
+//     weatherTag (string, optional, <=32)
+//     tempC (number, optional, -50..60)
+//     styleTag (string, required, enum: minimalist|business|casual|street|vintage|sporty)
+//     itemIds (list, required, size <=12)
+//     score (number, optional, 0..100)
+//     isFavorite (bool, required)
+//     liked (number, optional, -1..1)
+//     notes (string, optional, <=300)
+//     createdAt (string, optional, immutable, <=40)
+//
+//   Collection outfitLogs/{logId}:
+//     ownerId (string, required, immutable, == request.auth.uid)
+//     date (string, required, YYYY-MM-DD)
+//     outfitTitle (string, required, 1..80)
+//     itemIds (list, required, size <=12)
+//     weatherLabel (string, optional, <=40)
+//     tempC (number, optional, -50..60)
+//     occasion (string, optional, <=24)
+//     mood (string, optional, <=24)
+//     notes (string, optional, <=300)
+//     createdAt (string, optional, immutable, <=40)
+//
+//   Collection userPreferences/{uid}:
+//     ownerId (string, required, immutable, == uid == request.auth.uid)
+//     city (string, optional, <=40)
+//     preferredStyles (list, optional, size <=10)
+//     preferredColors (list, optional, size <=12)
+//     warmthBias (number, optional, -5..5)
+//     likeCount (number, optional, >=0)
+//     dislikeCount (number, optional, >=0)
+//     styleScores (map, optional, size <=10)
+//     updatedAt (string, optional, <=40)
+//
+// Access Matrix:
+//   All four collections are strictly owner-private:
+//   get/list: isAuthenticated() && resource.data.ownerId == request.auth.uid
+//   create: isAuthenticated() && request.resource.data.ownerId == request.auth.uid && isValidX(...)
+//   update: isAuthenticated() && resource.data.ownerId == request.auth.uid && immutable ownerId/createdAt && isValidX(...)
+//   delete: isAuthenticated() && resource.data.ownerId == request.auth.uid
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidStyle(val) {
+      return val is string && val.matches('^(minimalist|business|casual|street|vintage|sporty)$');
+    }
+
+    function isValidWardrobeItem(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'category', 'colorName', 'colorHex', 'season', 'styleTag', 'warmth', 'wearCount'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'category', 'subCategory', 'colorName', 'colorHex',
+          'season', 'styleTag', 'fabric', 'warmth', 'wearCount', 'price',
+          'silhouette', 'imageUrl', 'aiConfidence', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.category is string && data.category.matches('^(top|bottom|outerwear|dress|shoes|accessory)$')
+        && (!('subCategory' in data) || (data.subCategory is string && data.subCategory.size() <= 40))
+        && data.colorName is string && data.colorName.size() >= 1 && data.colorName.size() <= 32
+        && data.colorHex is string && data.colorHex.matches('^#[0-9a-fA-F]{6}$')
+        && data.season is string && data.season.matches('^(spring|summer|autumn|winter|all)$')
+        && isValidStyle(data.styleTag)
+        && (!('fabric' in data) || (data.fabric is string && data.fabric.size() <= 40))
+        && data.warmth is int && data.warmth >= 1 && data.warmth <= 5
+        && data.wearCount is int && data.wearCount >= 0 && data.wearCount <= 10000
+        && (!('price' in data) || (data.price is number && data.price >= 0 && data.price <= 1000000))
+        && (!('silhouette' in data) || (data.silhouette is string && data.silhouette.size() <= 40))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 250000 && (data.imageUrl == '' || data.imageUrl.matches('^https://.+') || data.imageUrl.matches('^data:image/(png|jpeg|jpg|webp|gif);base64,.+'))))
+        && (!('aiConfidence' in data) || (data.aiConfidence is number && data.aiConfidence >= 0 && data.aiConfidence <= 1))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    function isValidOutfit(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'occasion', 'styleTag', 'itemIds', 'isFavorite'])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'occasion', 'weatherTag', 'tempC', 'styleTag',
+          'itemIds', 'score', 'isFavorite', 'liked', 'notes', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.occasion is string && data.occasion.matches('^(commute|casual|date|formal|sport|travel)$')
+        && (!('weatherTag' in data) || (data.weatherTag is string && data.weatherTag.size() <= 32))
+        && (!('tempC' in data) || (data.tempC is number && data.tempC >= -50 && data.tempC <= 60))
+        && isValidStyle(data.styleTag)
+        && data.itemIds is list && data.itemIds.size() <= 12
+        && (!('score' in data) || (data.score is number && data.score >= 0 && data.score <= 100))
+        && data.isFavorite is bool
+        && (!('liked' in data) || (data.liked is int && data.liked >= -1 && data.liked <= 1))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40));
+    }
+
+    function isValidOutfitLog(data) {
+      return data.keys().hasAll(['ownerId', 'date', 'outfitTitle', 'itemIds'])
+        && data.keys().hasOnly([
+          'ownerId', 'date', 'outfitTitle', 'itemIds', 'weatherLabel',
+          'tempC', 'occasion', 'mood', 'notes', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.outfitTitle is string && data.outfitTitle.size() >= 1 && data.outfitTitle.size() <= 80
+        && data.itemIds is list && data.itemIds.size() <= 12
+        && (!('weatherLabel' in data) || (data.weatherLabel is string && data.weatherLabel.size() <= 40))
+        && (!('tempC' in data) || (data.tempC is number && data.tempC >= -50 && data.tempC <= 60))
+        && (!('occasion' in data) || (data.occasion is string && data.occasion.matches('^(commute|casual|date|formal|sport|travel)$')))
+        && (!('mood' in data) || (data.mood is string && data.mood.size() <= 24))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40));
+    }
+
+    function isValidUserPreference(data) {
+      return data.keys().hasAll(['ownerId'])
+        && data.keys().hasOnly([
+          'ownerId', 'city', 'preferredStyles', 'preferredColors',
+          'warmthBias', 'likeCount', 'dislikeCount', 'styleScores', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && (!('city' in data) || (data.city is string && data.city.size() <= 40))
+        && (!('preferredStyles' in data) || (data.preferredStyles is list && data.preferredStyles.size() <= 10))
+        && (!('preferredColors' in data) || (data.preferredColors is list && data.preferredColors.size() <= 12))
+        && (!('warmthBias' in data) || (data.warmthBias is int && data.warmthBias >= -5 && data.warmthBias <= 5))
+        && (!('likeCount' in data) || (data.likeCount is int && data.likeCount >= 0 && data.likeCount <= 100000))
+        && (!('dislikeCount' in data) || (data.dislikeCount is int && data.dislikeCount >= 0 && data.dislikeCount <= 100000))
+        && (!('styleScores' in data) || (data.styleScores is map && data.styleScores.size() <= 10))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    match /wardrobeItems/{itemId} {
+      allow get, list: if isDocOwner();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidWardrobeItem(request.resource.data);
+      allow update: if isDocOwner()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidWardrobeItem(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /outfits/{outfitId} {
+      allow get, list: if isDocOwner();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidOutfit(request.resource.data);
+      allow update: if isDocOwner()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidOutfit(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /outfitLogs/{logId} {
+      allow get, list: if isDocOwner();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidOutfitLog(request.resource.data);
+      allow update: if isDocOwner()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidOutfitLog(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /userPreferences/{uid} {
+      allow get: if isAuthenticated() && uid == request.auth.uid;
+      allow list: if false;
+      allow create: if isAuthenticated()
+        && uid == request.auth.uid
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidUserPreference(request.resource.data);
+      allow update: if isAuthenticated()
+        && uid == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidUserPreference(request.resource.data);
+      allow delete: if isAuthenticated() && uid == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,63 @@
+<view class="page">
+  <view class="header">
+    <view>
+      <view class="title">虚拟试穿</view>
+      <view class="subtitle">自由叠穿组合 · 实时评估色彩和谐度</view>
+    </view>
+    <button class="btn-ghost" bindtap="onRandomize">换一组</button>
+  </view>
+
+  <view class="card tryon-stage">
+    <view class="row-between" style="margin-bottom: 18rpx;">
+      <text class="badge-sage">色彩和谐 {{harmony}}%</text>
+      <button class="btn-ghost" bindtap="onChoosePortrait">{{portraitUrl ? '更换底图' : '上传人像底图'}}</button>
+    </view>
+
+    <view wx:if="{{portraitUrl}}" class="portrait-wrap">
+      <image src="{{portraitUrl}}" mode="aspectFill" class="portrait-img" />
+    </view>
+
+    <view class="board-grid">
+      <view wx:for="{{selectedBoard}}" wx:key="key" class="board-slot">
+        <text class="muted" style="font-size: 20rpx;">{{item.label}}</text>
+        <view wx:if="{{item.item}}" class="slot-swatch" style="background: {{item.item.colorHex}};">
+          <text class="slot-glyph">{{item.item.glyph}}</text>
+        </view>
+        <text wx:if="{{item.item}}" class="slot-name">{{item.item.colorName}}</text>
+        <text wx:else class="muted">未选择</text>
+      </view>
+      <view class="board-slot" style="background: #f1ede8;">
+        <text class="muted" style="font-size: 20rpx;">保暖总值</text>
+        <text style="font-size: 44rpx; font-weight: 600; color: #9a6f4b;">{{totalWarmth}}</text>
+        <text class="muted" style="font-size: 20rpx;">/ 18</text>
+      </view>
+    </view>
+
+    <input class="form-input" style="margin-top: 22rpx; background: #fff;" value="{{lookTitle}}" bindinput="onTitleInput" placeholder="给这套造型起个名字..." />
+
+    <view class="row-between" style="margin-top: 20rpx;">
+      <button class="btn-ghost" style="width: 47%;" bindtap="onLogToday">记录今日 OOTD</button>
+      <button class="btn-primary" style="width: 47%;" bindtap="onSaveOutfit">保存搭配方案</button>
+    </view>
+  </view>
+
+  <view wx:for="{{slotPanels}}" wx:key="key" class="card">
+    <view style="font-size: 28rpx; font-weight: 600; margin-bottom: 16rpx;">选择{{item.label}}</view>
+    <scroll-view scroll-x="true" class="picker-scroll">
+      <view
+        wx:for="{{item.options}}"
+        wx:key="id"
+        wx:for-item="opt"
+        class="pick-chip {{item.selectedId === opt.id ? 'selected' : ''}}"
+        data-slot="{{item.key}}"
+        data-id="{{opt.id}}"
+        bindtap="onPickSlot"
+      >
+        <view class="pick-swatch" style="background: {{opt.colorHex}};">
+          <text class="slot-glyph">{{opt.glyph}}</text>
+        </view>
+        <text class="pick-label">{{opt.colorName}}</text>
+      </view>
+    </scroll-view>
+  </view>
+</view>

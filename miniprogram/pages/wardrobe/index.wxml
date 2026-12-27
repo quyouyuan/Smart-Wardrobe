@@ -1,0 +1,132 @@
+<view class="page">
+  <view class="header">
+    <view>
+      <view class="title">智能衣橱</view>
+      <view class="subtitle">共收录 {{totalCount}} 件单品 · 长按卡片可移除</view>
+    </view>
+    <button class="btn-primary" bindtap="openAddModal">+ 识别录入</button>
+  </view>
+
+  <input
+    class="form-input"
+    style="margin-bottom: 20rpx; background: #fff;"
+    placeholder="搜索名称、颜色或面料..."
+    value="{{searchText}}"
+    bindinput="onSearchInput"
+  />
+
+  <scroll-view scroll-x="true" class="pill-scroll">
+    <view
+      wx:for="{{categories}}"
+      wx:key="key"
+      class="pill {{activeCategory === item.key ? 'active' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="onSelectCategory"
+    >
+      {{item.label}}
+    </view>
+  </scroll-view>
+
+  <view class="grid">
+    <view
+      wx:for="{{items}}"
+      wx:key="id"
+      class="garment-card"
+      data-id="{{item.id}}"
+      data-name="{{item.name}}"
+      bindlongpress="onLongPressItem"
+    >
+      <view class="garment-stage" style="background: {{item.imageUrl ? '#f1ede8' : '#faf8f5'}};">
+        <text class="season-tag">{{item.seasonLabel}}</text>
+        <image wx:if="{{item.imageUrl}}" src="{{item.imageUrl}}" mode="aspectFill" class="garment-photo" />
+        <view wx:else class="swatch-preview" style="background: {{item.colorHex}};">
+          <text class="swatch-glyph">{{item.glyph}}</text>
+        </view>
+      </view>
+      <view class="garment-body">
+        <view class="garment-name">{{item.name}}</view>
+        <view class="garment-meta">
+          <view class="color-dot" style="background: {{item.colorHex}};"></view>
+          <text>{{item.colorName}} · {{item.styleLabel}}</text>
+        </view>
+        <view class="garment-foot">
+          <text class="muted">已穿 {{item.wearCount}} 次</text>
+          <text class="price">¥{{item.price}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Add Item Modal -->
+  <view wx:if="{{showModal}}" class="modal-mask" bindtap="closeAddModal">
+    <view class="modal-sheet" catchtap="true">
+      <view class="row-between" style="margin-bottom: 24rpx;">
+        <text style="font-size: 36rpx; font-weight: 600;">AI 拍照识别录入</text>
+        <text class="muted" bindtap="closeAddModal">关闭</text>
+      </view>
+
+      <view class="upload-box" bindtap="onChoosePhoto">
+        <image wx:if="{{form.imageUrl}}" src="{{form.imageUrl}}" mode="aspectFill" class="upload-preview" />
+        <view wx:else>
+          <view style="font-size: 30rpx; font-weight: 600; color: #9a6f4b;">点击拍照或选择衣物图片</view>
+          <view class="muted" style="margin-top: 8rpx;">自动归档至你的个人智能衣橱</view>
+        </view>
+      </view>
+
+      <view style="margin-bottom: 18rpx;">
+        <text class="form-label">单品名称</text>
+        <input class="form-input" placeholder="例如：暖驼色双排扣羊毛大衣" value="{{form.name}}" data-field="name" bindinput="onFormInput" />
+      </view>
+
+      <view class="form-row">
+        <view class="form-col">
+          <text class="form-label">品类</text>
+          <picker range="{{catOptions}}" range-key="label" value="{{form.catIndex}}" bindchange="onCatChange">
+            <view class="form-input">{{catOptions[form.catIndex].label}}</view>
+          </picker>
+        </view>
+        <view class="form-col">
+          <text class="form-label">季节</text>
+          <picker range="{{seasonOptions}}" range-key="label" value="{{form.seasonIndex}}" bindchange="onSeasonChange">
+            <view class="form-input">{{seasonOptions[form.seasonIndex].label}}</view>
+          </picker>
+        </view>
+      </view>
+
+      <view class="form-row" style="margin-top: 16rpx;">
+        <view class="form-col">
+          <text class="form-label">风格</text>
+          <picker range="{{styleOptions}}" range-key="label" value="{{form.styleIndex}}" bindchange="onStyleChange">
+            <view class="form-input">{{styleOptions[form.styleIndex].label}}</view>
+          </picker>
+        </view>
+        <view class="form-col">
+          <text class="form-label">参考价格 (¥)</text>
+          <input class="form-input" type="number" value="{{form.price}}" data-field="price" bindinput="onFormInput" />
+        </view>
+      </view>
+
+      <view style="margin-top: 18rpx;">
+        <text class="form-label">主色调：{{form.colorName}}</text>
+        <view class="swatch-row">
+          <view
+            wx:for="{{colorPalette}}"
+            wx:key="hex"
+            class="swatch-pick {{form.colorHex === item.hex ? 'active' : ''}}"
+            style="background: {{item.hex}};"
+            data-hex="{{item.hex}}"
+            data-name="{{item.name}}"
+            bindtap="onPickColor"
+          />
+        </view>
+      </view>
+
+      <view style="margin-top: 18rpx;">
+        <text class="form-label">保暖指数：{{form.warmth}} / 5</text>
+        <slider min="1" max="5" step="1" value="{{form.warmth}}" activeColor="#9a6f4b" bindchange="onWarmthChange" />
+      </view>
+
+      <button class="btn-primary" style="width: 100%; margin-top: 26rpx; padding: 22rpx;" bindtap="onSaveItem">加入我的衣橱</button>
+    </view>
+  </view>
+</view>

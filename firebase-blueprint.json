@@ -1,0 +1,102 @@
+{
+  "entities": {
+    "WardrobeItem": {
+      "title": "WardrobeItem",
+      "description": "A clothing item owned by a user in Smart Wardrobe",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the owner", "maxLength": 128 },
+        "name": { "type": "string", "description": "Display name of the garment", "maxLength": 80 },
+        "category": { "type": "string", "description": "top | bottom | outerwear | dress | shoes | accessory", "pattern": "^(top|bottom|outerwear|dress|shoes|accessory)$" },
+        "subCategory": { "type": "string", "description": "Sub-category label", "maxLength": 40 },
+        "colorName": { "type": "string", "description": "Human-readable color name", "maxLength": 32 },
+        "colorHex": { "type": "string", "description": "Hex color value", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "season": { "type": "string", "description": "spring | summer | autumn | winter | all", "pattern": "^(spring|summer|autumn|winter|all)$" },
+        "styleTag": { "type": "string", "description": "minimalist | business | casual | street | vintage | sporty", "pattern": "^(minimalist|business|casual|street|vintage|sporty)$" },
+        "fabric": { "type": "string", "description": "Fabric description", "maxLength": 40 },
+        "warmth": { "type": "integer", "description": "Warmth index 1-5" },
+        "wearCount": { "type": "integer", "description": "Number of times worn" },
+        "price": { "type": "number", "description": "Purchase price in CNY/USD" },
+        "silhouette": { "type": "string", "description": "Vector flat-lay template key", "maxLength": 40 },
+        "imageUrl": { "type": "string", "description": "Optional uploaded data URL or HTTPS URL", "maxLength": 250000 },
+        "aiConfidence": { "type": "number", "description": "AI recognition confidence score 0-1" },
+        "createdAt": { "type": "string", "description": "ISO timestamp", "maxLength": 40 },
+        "updatedAt": { "type": "string", "description": "ISO timestamp", "maxLength": 40 }
+      },
+      "required": ["ownerId", "name", "category", "colorName", "colorHex", "season", "styleTag", "warmth", "wearCount"]
+    },
+    "Outfit": {
+      "title": "Outfit",
+      "description": "A saved or recommended outfit combination",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 80 },
+        "occasion": { "type": "string", "pattern": "^(commute|casual|date|formal|sport|travel)$" },
+        "weatherTag": { "type": "string", "maxLength": 32 },
+        "tempC": { "type": "number" },
+        "styleTag": { "type": "string", "pattern": "^(minimalist|business|casual|street|vintage|sporty)$" },
+        "itemIds": { "type": "array", "description": "List of wardrobeItem IDs" },
+        "score": { "type": "number" },
+        "isFavorite": { "type": "boolean" },
+        "liked": { "type": "integer", "description": "-1 dislike, 0 neutral, 1 like" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "title", "occasion", "styleTag", "itemIds", "isFavorite"]
+    },
+    "OutfitLog": {
+      "title": "OutfitLog",
+      "description": "Daily outfit record / planned outfit on calendar",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "outfitTitle": { "type": "string", "maxLength": 80 },
+        "itemIds": { "type": "array" },
+        "weatherLabel": { "type": "string", "maxLength": 40 },
+        "tempC": { "type": "number" },
+        "occasion": { "type": "string", "maxLength": 24 },
+        "mood": { "type": "string", "maxLength": 24 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "date", "outfitTitle", "itemIds"]
+    },
+    "UserPreference": {
+      "title": "UserPreference",
+      "description": "User style preferences and learned weights",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "city": { "type": "string", "maxLength": 40 },
+        "preferredStyles": { "type": "array" },
+        "preferredColors": { "type": "array" },
+        "warmthBias": { "type": "integer" },
+        "likeCount": { "type": "integer" },
+        "dislikeCount": { "type": "integer" },
+        "styleScores": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId"]
+    }
+  },
+  "firestore": {
+    "/wardrobeItems/{itemId}": {
+      "schema": "WardrobeItem",
+      "description": "User-owned clothing items"
+    },
+    "/outfits/{outfitId}": {
+      "schema": "Outfit",
+      "description": "Saved and rated outfit combinations"
+    },
+    "/outfitLogs/{logId}": {
+      "schema": "OutfitLog",
+      "description": "Planned and logged daily OOTD entries"
+    },
+    "/userPreferences/{uid}": {
+      "schema": "UserPreference",
+      "description": "Per-user styling profile and preference learning state"
+    }
+  }
+}

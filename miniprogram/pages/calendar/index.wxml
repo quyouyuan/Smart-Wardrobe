@@ -1,0 +1,60 @@
+<view class="page">
+  <view class="header">
+    <view>
+      <view class="title">穿搭日历</view>
+      <view class="subtitle">规划未来穿搭 · 记录每日 OOTD</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="cal-grid">
+      <view
+        wx:for="{{days}}"
+        wx:key="dateStr"
+        class="cal-cell {{selectedDate === item.dateStr ? 'selected' : ''}}"
+        data-date="{{item.dateStr}}"
+        bindtap="onSelectDay"
+      >
+        <text class="cal-num">{{item.dayNum}}</text>
+        <text class="muted" style="font-size: 18rpx;">周{{item.weekday}}</text>
+        <text wx:if="{{item.preview}}" class="cal-preview">{{item.preview}}</text>
+        <view wx:if="{{item.count > 0}}" class="cal-dot"></view>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view style="font-size: 32rpx; font-weight: 600; margin-bottom: 14rpx;">{{selectedDate}} 记录</view>
+    <view wx:if="{{selectedLogs.length === 0}}" class="muted" style="margin-bottom: 16rpx;">这一天还没有记录，可立即添加。</view>
+    <view wx:for="{{selectedLogs}}" wx:key="id" class="log-item">
+      <view style="font-weight: 600;">{{item.outfitTitle}}</view>
+      <view class="muted">{{item.weatherLabel}} · 心情：{{item.mood}}</view>
+      <view wx:if="{{item.notes}}" style="font-size: 24rpx; color: #534e48; margin-top: 6rpx;">{{item.notes}}</view>
+    </view>
+
+    <view style="margin-top: 18rpx;">
+      <text class="form-label">今日心情</text>
+      <picker range="{{moods}}" value="{{moodIndex}}" bindchange="onMoodChange">
+        <view class="form-input">{{moods[moodIndex]}}</view>
+      </picker>
+    </view>
+
+    <view style="margin-top: 14rpx;">
+      <text class="form-label">穿搭备注</text>
+      <input class="form-input" placeholder="记下舒适度或场合反馈..." value="{{noteText}}" bindinput="onNoteInput" />
+    </view>
+
+    <button class="btn-primary" style="width: 100%; margin-top: 20rpx; padding: 20rpx;" bindtap="onLogCurrent">保存当前试穿为当日 OOTD</button>
+  </view>
+
+  <view wx:if="{{favorites.length > 0}}" class="card">
+    <view style="font-size: 30rpx; font-weight: 600; margin-bottom: 14rpx;">我的收藏搭配 ({{favorites.length}})</view>
+    <view wx:for="{{favorites}}" wx:key="id" wx:for-index="idx" class="fav-row">
+      <view>
+        <view style="font-weight: 600; font-size: 26rpx;">{{item.title}}</view>
+        <view class="muted">匹配度 {{item.score}}%</view>
+      </view>
+      <button class="btn-ghost" data-idx="{{idx}}" bindtap="onApplyFav">安排到当日</button>
+    </view>
+  </view>
+</view>

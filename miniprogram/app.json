@@ -1,0 +1,46 @@
+{
+  "pages": [
+    "pages/wardrobe/index",
+    "pages/recommend/index",
+    "pages/tryon/index",
+    "pages/calendar/index",
+    "pages/insights/index"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#f7f5f2",
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "Smart Wardrobe",
+    "backgroundColor": "#f7f5f2",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#8a837b",
+    "selectedColor": "#1a1816",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/wardrobe/index",
+        "text": "衣橱"
+      },
+      {
+        "pagePath": "pages/recommend/index",
+        "text": "推荐"
+      },
+      {
+        "pagePath": "pages/tryon/index",
+        "text": "试穿"
+      },
+      {
+        "pagePath": "pages/calendar/index",
+        "text": "日历"
+      },
+      {
+        "pagePath": "pages/insights/index",
+        "text": "洞察"
+      }
+    ]
+  },
+  "sitemapLocation": "sitemap.json",
+  "style": "v2"
+}

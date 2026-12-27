@@ -1,0 +1,157 @@
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.garment-card {
+  width: 48.2%;
+  background: #ffffff;
+  border-radius: 24rpx;
+  border: 1rpx solid rgba(26, 24, 22, 0.08);
+  overflow: hidden;
+  margin-bottom: 22rpx;
+}
+
+.garment-stage {
+  position: relative;
+  height: 240rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.season-tag {
+  position: absolute;
+  top: 14rpx;
+  left: 14rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 20rpx;
+  color: #68625b;
+  z-index: 2;
+}
+
+.garment-photo {
+  width: 100%;
+  height: 100%;
+}
+
+.swatch-preview {
+  width: 128rpx;
+  height: 152rpx;
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10rpx 24rpx rgba(26, 24, 22, 0.12);
+}
+
+.swatch-glyph {
+  font-size: 20rpx;
+  letter-spacing: 2rpx;
+  color: rgba(255, 255, 255, 0.92);
+  font-weight: 600;
+  text-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.35);
+}
+
+.garment-body {
+  padding: 18rpx;
+}
+
+.garment-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.garment-meta {
+  font-size: 22rpx;
+  color: #68625b;
+  margin-top: 8rpx;
+  display: flex;
+  align-items: center;
+}
+
+.garment-foot {
+  margin-top: 14rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx solid rgba(26, 24, 22, 0.06);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.price {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1a1816;
+}
+
+.modal-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(26, 24, 22, 0.45);
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+}
+
+.modal-sheet {
+  width: 100%;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-top-left-radius: 36rpx;
+  border-top-right-radius: 36rpx;
+  padding: 36rpx 32rpx 48rpx;
+  box-sizing: border-box;
+}
+
+.upload-box {
+  border: 2rpx dashed rgba(26, 24, 22, 0.2);
+  border-radius: 20rpx;
+  background: #f7f5f2;
+  padding: 36rpx;
+  text-align: center;
+  margin-bottom: 24rpx;
+}
+
+.upload-preview {
+  width: 180rpx;
+  height: 180rpx;
+  border-radius: 16rpx;
+}
+
+.form-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.form-col {
+  width: 48%;
+}
+
+.swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.swatch-pick {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  border: 4rpx solid transparent;
+  box-shadow: inset 0 0 0 1rpx rgba(0, 0, 0, 0.14);
+}
+
+.swatch-pick.active {
+  border-color: #1a1816;
+}

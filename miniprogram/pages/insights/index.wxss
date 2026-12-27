@@ -1,0 +1,47 @@
+.stat-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+}
+
+.stat-box {
+  width: 48.2%;
+  background: #ffffff;
+  border: 1rpx solid rgba(26, 24, 22, 0.08);
+  border-radius: 20rpx;
+  padding: 22rpx;
+  margin-bottom: 18rpx;
+  box-sizing: border-box;
+}
+
+.stat-val {
+  font-size: 46rpx;
+  font-weight: 600;
+  margin-top: 6rpx;
+  color: #1a1816;
+}
+
+.bar-item {
+  margin-bottom: 22rpx;
+}
+
+.bar-track {
+  height: 14rpx;
+  border-radius: 999rpx;
+  background: #f1ede8;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999rpx;
+}
+
+.top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid rgba(26, 24, 22, 0.06);
+}

@@ -1,0 +1,80 @@
+<view class="page">
+  <view class="header">
+    <view>
+      <view class="title">穿搭推荐</view>
+      <view class="subtitle">结合实时天气与个人偏好动态打分</view>
+    </view>
+  </view>
+
+  <view class="card weather-card">
+    <view class="row-between">
+      <view class="row-gap">
+        <text class="temp-num">{{weather.tempC}}°</text>
+        <view>
+          <view style="font-size: 30rpx; font-weight: 600;">{{weather.cityName}} · {{weather.label}}</view>
+          <view class="muted">湿度 {{weather.humidity}}% · 风速 {{weather.windKmh}} km/h</view>
+        </view>
+      </view>
+      <picker range="{{cities}}" range-key="label" value="{{cityIndex}}" bindchange="onCityChange">
+        <view class="btn-ghost">切换城市</view>
+      </picker>
+    </view>
+  </view>
+
+  <scroll-view scroll-x="true" class="pill-scroll">
+    <view
+      wx:for="{{occasions}}"
+      wx:key="key"
+      class="pill {{activeOccasion === item.key ? 'active' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="onSelectOccasion"
+    >
+      {{item.label}}
+    </view>
+  </scroll-view>
+
+  <scroll-view scroll-x="true" class="pill-scroll">
+    <view
+      wx:for="{{styles}}"
+      wx:key="key"
+      class="pill {{activeStyle === item.key ? 'active' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="onSelectStyle"
+    >
+      {{item.label}}
+    </view>
+  </scroll-view>
+
+  <view wx:for="{{outfits}}" wx:key="key" wx:for-index="idx" class="card">
+    <view class="row-between">
+      <view>
+        <view style="font-size: 30rpx; font-weight: 600;">{{item.title}}</view>
+        <view class="muted">{{item.occasionLabel}} · {{item.styleLabel}}</view>
+      </view>
+      <text class="badge-sage">匹配 {{item.score}}%</text>
+    </view>
+
+    <view class="strip">
+      <view wx:for="{{item.items}}" wx:key="id" wx:for-item="piece" class="strip-item">
+        <view class="strip-box" style="background: {{piece.colorHex}};">
+          <text class="strip-glyph">{{piece.glyph}}</text>
+        </view>
+        <text class="strip-name">{{piece.colorName}}</text>
+      </view>
+    </view>
+
+    <view class="muted" style="margin-bottom: 18rpx;">{{item.reason}}</view>
+
+    <view class="row-between">
+      <view class="row-gap">
+        <button class="btn-ghost" data-style="{{item.styleTag}}" bindtap="onLike">喜欢</button>
+        <button class="btn-ghost" data-style="{{item.styleTag}}" bindtap="onDislike">跳过</button>
+        <button class="btn-ghost" data-idx="{{idx}}" bindtap="onSaveFavorite">收藏</button>
+      </view>
+      <view class="row-gap">
+        <button class="btn-ghost" data-idx="{{idx}}" bindtap="onTryOn">试穿</button>
+        <button class="btn-primary" data-idx="{{idx}}" bindtap="onLogToday">穿这套</button>
+      </view>
+    </view>
+  </view>
+</view>

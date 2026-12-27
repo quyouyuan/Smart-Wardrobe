@@ -1,0 +1,59 @@
+.cal-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.cal-cell {
+  width: 13.4%;
+  min-height: 112rpx;
+  border-radius: 14rpx;
+  background: #f7f5f2;
+  border: 2rpx solid transparent;
+  margin-bottom: 10rpx;
+  padding: 8rpx 4rpx;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.cal-cell.selected {
+  background: #ffffff;
+  border-color: #1a1816;
+}
+
+.cal-num {
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.cal-preview {
+  font-size: 16rpx;
+  color: #9a6f4b;
+  margin-top: 4rpx;
+  text-align: center;
+}
+
+.cal-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: #4a6b59;
+  margin-top: auto;
+}
+
+.log-item {
+  background: #f7f5f2;
+  border-radius: 16rpx;
+  padding: 18rpx;
+  margin-bottom: 14rpx;
+}
+
+.fav-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid rgba(26, 24, 22, 0.06);
+}
