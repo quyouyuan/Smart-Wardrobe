@@ -19,6 +19,7 @@ import {
   Calendar,
   Check,
   CloudSun,
+  Globe,
   Heart,
   LogIn,
   LogOut,
@@ -43,6 +44,14 @@ import {
   generateRecommendations,
   getOffsetDate,
 } from './data/wardrobeData.js';
+import {
+  CURRENCIES,
+  LOCALES,
+  TRANSLATIONS,
+  formatPrice,
+  formatTemp,
+  formatTempNumber,
+} from './i18n/translations.js';
 import { GarmentIllustration } from './components/GarmentIllustration.jsx';
 import { AddItemModal } from './components/AddItemModal.jsx';
 import { TryOnStudio } from './components/TryOnStudio.jsx';
@@ -50,19 +59,33 @@ import { ProfileCard } from './components/ProfileCard.jsx';
 import { CalendarView } from './components/CalendarView.jsx';
 
 const TABS = [
-  { id: 'wardrobe', label: '智能衣橱', icon: Shirt },
-  { id: 'recommend', label: '穿搭推荐', icon: Sparkles },
-  { id: 'tryon', label: '虚拟试穿', icon: Wand2 },
-  { id: 'calendar', label: '穿搭日历', icon: Calendar },
-  { id: 'insights', label: '偏好洞察', icon: TrendingUp },
+  { id: 'wardrobe', icon: Shirt },
+  { id: 'recommend', icon: Sparkles },
+  { id: 'tryon', icon: Wand2 },
+  { id: 'calendar', icon: Calendar },
+  { id: 'insights', icon: TrendingUp },
 ];
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('wardrobe');
+  const [locale, setLocale] = useState('zh-CN');
+  const [currency, setCurrency] = useState('CNY');
+  const [tempUnit, setTempUnit] = useState('C');
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [authNotice, setAuthNotice] = useState('');
   const [toast, setToast] = useState('');
+
+  const t = TRANSLATIONS[locale] || TRANSLATIONS['zh-CN'];
+
+  const handleLocaleChange = (nextCode) => {
+    setLocale(nextCode);
+    const meta = LOCALES.find((l) => l.code === nextCode);
+    if (meta) {
+      setCurrency(meta.defaultCurrency);
+      setTempUnit(meta.defaultTempUnit);
+    }
+  };
 
   // Cloud-synced collections (empty when signed out; demo showcase shown until user signs in)
   const [cloudItems, setCloudItems] = useState([]);
@@ -570,40 +593,83 @@ export default function App() {
           <span className="brand-sub">AI Atelier</span>
         </div>
 
-        <nav className="nav-tabs" aria-label="主导航">
-          {TABS.map((t) => {
-            const Icon = t.icon;
+        <nav className="nav-tabs" aria-label="Primary navigation">
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
             return (
               <button
-                key={t.id}
+                key={tab.id}
                 type="button"
-                id={`tab-${t.id}`}
-                className={`nav-tab ${activeTab === t.id ? 'active' : ''}`}
-                onClick={() => setActiveTab(t.id)}
+                id={`tab-${tab.id}`}
+                className={`nav-tab ${activeTab === tab.id ? 'active' : ''}`}
+                onClick={() => setActiveTab(tab.id)}
               >
                 <Icon size={15} />
-                <span>{t.label}</span>
+                <span>{t.nav[tab.id]}</span>
               </button>
             );
           })}
         </nav>
 
         <div className="topbar-right">
+          <div
+            className="weather-chip"
+            style={{ padding: '4px 8px', gap: 6 }}
+            aria-label="Language and units"
+          >
+            <Globe size={13} color="var(--ink-muted)" />
+            <select
+              id="select-locale"
+              aria-label="Language"
+              value={locale}
+              onChange={(e) => handleLocaleChange(e.target.value)}
+              style={{ border: 'none', background: 'transparent', fontSize: 12, fontWeight: 500, cursor: 'pointer', outline: 'none' }}
+            >
+              {LOCALES.map((loc) => (
+                <option key={loc.code} value={loc.code}>
+                  {loc.short}
+                </option>
+              ))}
+            </select>
+            <select
+              id="select-currency"
+              aria-label="Currency"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value)}
+              style={{ border: 'none', background: 'transparent', fontSize: 12, cursor: 'pointer', outline: 'none', color: 'var(--ink-secondary)' }}
+            >
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.symbol}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              id="toggle-temp-unit"
+              onClick={() => setTempUnit((u) => (u === 'C' ? 'F' : 'C'))}
+              style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)', padding: '0 2px' }}
+              title="°C / °F"
+            >
+              °{tempUnit}
+            </button>
+          </div>
+
           <div className="weather-chip">
             <CloudSun size={14} color="var(--accent)" />
-            <span>{weather.cityName} · {weather.label} {weather.tempC}°C</span>
+            <span>{weather.cityName} · {weather.label} {formatTemp(weather.tempC, tempUnit)}</span>
           </div>
 
           {user ? (
-            <button type="button" className="user-pill" onClick={handleSignOut} title="点击退出登录">
+            <button type="button" className="user-pill" onClick={handleSignOut} title="Sign out">
               {user.photoURL && <img src={user.photoURL} alt="" className="user-avatar" />}
-              <span>{user.displayName?.split(' ')[0] || '已登录'}</span>
+              <span>{user.displayName?.split(' ')[0] || t.auth.signedInFallback}</span>
               <LogOut size={13} color="var(--ink-muted)" />
             </button>
           ) : (
             <button type="button" className="user-pill" onClick={ensureSignedIn} id="btn-signin">
               <LogIn size={14} />
-              <span>Google 登录</span>
+              <span>{t.auth.signIn}</span>
             </button>
           )}
         </div>
@@ -622,20 +688,18 @@ export default function App() {
         {(!user || cloudItems.length === 0) && activeTab === 'wardrobe' && (
           <div className="demo-banner">
             <div>
-              <strong>{user ? '你的云端衣橱还是空的' : '当前为精选示例衣橱'}</strong>
+              <strong>{user ? t.auth.emptyCloudTitle : t.auth.demoTitle}</strong>
               <span style={{ marginLeft: 8 }}>
-                {user
-                  ? '你可以直接上传衣物照片识别录入，或一键导入 12 件极简基础款开始体验。'
-                  : '登录 Google 账号后即可永久保存你的衣物、穿搭收藏与每日 OOTD 日记。'}
+                {user ? t.auth.emptyCloudDesc : t.auth.demoDesc}
               </span>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="btn-ghost" onClick={handleSeedWardrobe}>
-                一键导入精选示例
+                {t.auth.importDemo}
               </button>
               {!user && (
                 <button type="button" className="btn-primary" onClick={ensureSignedIn}>
-                  登录保存
+                  {t.auth.signInSave}
                 </button>
               )}
             </div>
@@ -647,20 +711,20 @@ export default function App() {
           <section>
             <div className="page-header">
               <div>
-                <h1 className="page-title">我的智能衣橱</h1>
+                <h1 className="page-title">{t.wardrobe.title}</h1>
                 <p className="page-desc">
-                  共收录 {visibleWardrobeItems.length} 件在用单品{archivedCount > 0 ? `（另有 ${archivedCount} 件已归档）` : ''}。点击任意单品可查看详情、编辑属性或归档收纳。
+                  {t.wardrobe.desc(visibleWardrobeItems.length, archivedCount)}
                 </p>
               </div>
               <button type="button" className="btn-primary" id="btn-add-item" onClick={() => setShowAddModal(true)}>
                 <Plus size={16} />
-                <span>AI 识别录入单品</span>
+                <span>{t.wardrobe.addBtn}</span>
               </button>
             </div>
 
             <div className="filter-bar">
               <div className="pill-group">
-                {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
+                {Object.keys(CATEGORY_LABELS).map((k) => (
                   <button
                     key={k}
                     type="button"
@@ -670,7 +734,7 @@ export default function App() {
                       setCategoryFilter(k);
                     }}
                   >
-                    {label}
+                    {t.categories[k] || CATEGORY_LABELS[k]}
                   </button>
                 ))}
                 <button
@@ -679,13 +743,13 @@ export default function App() {
                   className={`filter-pill ${showArchived ? 'active' : ''}`}
                   onClick={() => setShowArchived((v) => !v)}
                 >
-                  已归档 ({archivedCount})
+                  {t.wardrobe.archivedPill(archivedCount)}
                 </button>
               </div>
               <input
                 type="search"
                 className="search-input"
-                placeholder="搜索名称、颜色、面料或尺码..."
+                placeholder={t.wardrobe.searchPlaceholder}
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
               />
@@ -693,7 +757,7 @@ export default function App() {
 
             {filteredItems.length === 0 ? (
               <div className="demo-banner" style={{ justifyContent: 'center', padding: '40px 20px' }}>
-                <span>{showArchived ? '暂无已归档的闲置单品。' : '当前筛选条件下没有匹配的单品。'}</span>
+                <span>{showArchived ? t.wardrobe.emptyArchived : t.wardrobe.emptyFiltered}</span>
               </div>
             ) : (
               <div className="garment-grid">
@@ -713,7 +777,7 @@ export default function App() {
                   >
                     <div className="garment-stage">
                       <span className="garment-badge">
-                        {item.archived ? '已归档' : SEASON_LABELS[item.season] || '四季'}
+                        {item.archived ? t.wardrobe.archivedBadge : t.seasons[item.season] || SEASON_LABELS[item.season]}
                       </span>
                       <button
                         type="button"
@@ -722,7 +786,7 @@ export default function App() {
                           e.stopPropagation();
                           handleDeleteItem(item);
                         }}
-                        aria-label={`删除 ${item.name}`}
+                        aria-label={`Delete ${item.name}`}
                       >
                         <Trash2 size={14} />
                       </button>
@@ -739,7 +803,7 @@ export default function App() {
                         <span className="color-dot" style={{ background: item.colorHex }} />
                         <span>{item.colorName}</span>
                         <span>·</span>
-                        <span>{STYLE_LABELS[item.styleTag]}</span>
+                        <span>{t.styles[item.styleTag] || STYLE_LABELS[item.styleTag]}</span>
                         {item.size && (
                           <>
                             <span>·</span>
@@ -750,11 +814,11 @@ export default function App() {
                       <div className="garment-meta" style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
                         <span>{item.fabric}</span>
                         <span>·</span>
-                        <span>保暖 {item.warmth}/5</span>
+                        <span>{t.wardrobe.warmth(item.warmth)}</span>
                       </div>
                       <div className="garment-footer">
-                        <span>已穿 {item.wearCount || 0} 次</span>
-                        <span>¥{item.price || 0}</span>
+                        <span>{t.wardrobe.worn(item.wearCount || 0)}</span>
+                        <span>{formatPrice(item.price || 0, currency)}</span>
                       </div>
                     </div>
                   </article>
@@ -769,20 +833,18 @@ export default function App() {
           <section>
             <div className="page-header">
               <div>
-                <h1 className="page-title">天气与偏好穿搭推荐</h1>
-                <p className="page-desc">
-                  综合当前气温、色彩和谐度、场合需求以及你的历史点赞偏好，为你生成高匹配度穿搭方案。
-                </p>
+                <h1 className="page-title">{t.recommend.title}</h1>
+                <p className="page-desc">{t.recommend.desc}</p>
               </div>
             </div>
 
             <div className="context-panel">
               <div className="weather-hero">
-                <div className="weather-temp">{weather.tempC}°</div>
+                <div className="weather-temp">{formatTempNumber(weather.tempC, tempUnit)}°</div>
                 <div>
                   <div style={{ fontWeight: 600, fontSize: 16 }}>{weather.cityName} · {weather.label}</div>
                   <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
-                    湿度 {weather.humidity}% · 风速 {weather.windKmh} km/h
+                    {t.recommend.humidity(weather.humidity)} · {t.recommend.wind(weather.windKmh)}
                   </div>
                   <select
                     className="form-select"
@@ -799,35 +861,35 @@ export default function App() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14, justifyContent: 'center' }}>
                 <div className="pill-group">
-                  <span style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginRight: 4 }}>场合：</span>
-                  {Object.entries(OCCASION_LABELS).map(([k, v]) => (
+                  <span style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginRight: 4 }}>{t.recommend.occasionLabel}</span>
+                  {Object.keys(OCCASION_LABELS).map((k) => (
                     <button
                       key={k}
                       type="button"
                       className={`filter-pill ${occasion === k ? 'active' : ''}`}
                       onClick={() => setOccasion(k)}
                     >
-                      {v}
+                      {t.occasions[k] || OCCASION_LABELS[k]}
                     </button>
                   ))}
                 </div>
                 <div className="pill-group">
-                  <span style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginRight: 4 }}>风格：</span>
+                  <span style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginRight: 4 }}>{t.recommend.styleLabel}</span>
                   <button
                     type="button"
                     className={`filter-pill ${styleFilter === 'all' ? 'active' : ''}`}
                     onClick={() => setStyleFilter('all')}
                   >
-                    全部风格
+                    {t.recommend.allStyles}
                   </button>
-                  {Object.entries(STYLE_LABELS).map(([k, v]) => (
+                  {Object.keys(STYLE_LABELS).map((k) => (
                     <button
                       key={k}
                       type="button"
                       className={`filter-pill ${styleFilter === k ? 'active' : ''}`}
                       onClick={() => setStyleFilter(k)}
                     >
-                      {v}
+                      {t.styles[k] || STYLE_LABELS[k]}
                     </button>
                   ))}
                 </div>
@@ -841,12 +903,12 @@ export default function App() {
                     <div>
                       <h3 style={{ fontSize: 17, fontWeight: 600 }}>{outfit.title}</h3>
                       <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 3 }}>
-                        {OCCASION_LABELS[outfit.occasion]} · {STYLE_LABELS[outfit.styleTag]}
+                        {t.occasions[outfit.occasion] || OCCASION_LABELS[outfit.occasion]} · {t.styles[outfit.styleTag] || STYLE_LABELS[outfit.styleTag]}
                       </p>
                     </div>
                     <span className="score-badge">
                       <Sparkles size={12} />
-                      匹配 {outfit.score}%
+                      {t.recommend.matchScore(outfit.score)}
                     </span>
                   </div>
 
@@ -865,26 +927,26 @@ export default function App() {
 
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 6 }}>
                     <div style={{ display: 'flex', gap: 6 }}>
-                      <button type="button" className="btn-ghost" onClick={() => handleRateOutfit(outfit, 1)} title="喜欢此风格">
+                      <button type="button" className="btn-ghost" onClick={() => handleRateOutfit(outfit, 1)} title="Like">
                         <ThumbsUp size={14} />
                       </button>
-                      <button type="button" className="btn-ghost" onClick={() => handleRateOutfit(outfit, -1)} title="减少此类推荐">
+                      <button type="button" className="btn-ghost" onClick={() => handleRateOutfit(outfit, -1)} title="Skip">
                         <ThumbsDown size={14} />
                       </button>
-                      <button type="button" className="btn-ghost" onClick={() => handleSaveOutfit(outfit)} title="收藏搭配">
+                      <button type="button" className="btn-ghost" onClick={() => handleSaveOutfit(outfit)} title="Save">
                         <Heart size={14} />
                       </button>
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button type="button" className="btn-ghost" onClick={() => handleOpenInTryOn(outfit)}>
-                        去试穿
+                        {t.recommend.tryOnBtn}
                       </button>
                       <button
                         type="button"
                         className="btn-primary"
                         onClick={() => handleLogOutfit({ title: outfit.title, itemIds: outfit.itemIds })}
                       >
-                        设为今日穿搭
+                        {t.recommend.logTodayBtn}
                       </button>
                     </div>
                   </div>
@@ -899,10 +961,8 @@ export default function App() {
           <section>
             <div className="page-header">
               <div>
-                <h1 className="page-title">AI 虚拟试穿工作室</h1>
-                <p className="page-desc">
-                  支持自由叠穿不同品类单品，实时查看色彩和谐度与保暖指数，也可上传人像照片预览搭配效果。
-                </p>
+                <h1 className="page-title">{t.tryon.title}</h1>
+                <p className="page-desc">{t.tryon.desc}</p>
               </div>
             </div>
 
@@ -922,10 +982,8 @@ export default function App() {
           <section>
             <div className="page-header">
               <div>
-                <h1 className="page-title">穿搭日程与每日 OOTD</h1>
-                <p className="page-desc">
-                  支持完整月视图与一周预览，规划未来穿搭、编辑或删除历史 OOTD 记录，自动累计穿着频次。
-                </p>
+                <h1 className="page-title">{t.calendar.title}</h1>
+                <p className="page-desc">{t.calendar.desc}</p>
               </div>
             </div>
 
@@ -954,28 +1012,26 @@ export default function App() {
           <section>
             <div className="page-header">
               <div>
-                <h1 className="page-title">偏好学习与衣橱洞察</h1>
-                <p className="page-desc">
-                  基于你的点赞反馈、穿搭记录与穿着成本分析，持续进化你的专属 AI 造型模型。
-                </p>
+                <h1 className="page-title">{t.insights.title}</h1>
+                <p className="page-desc">{t.insights.desc}</p>
               </div>
             </div>
 
             <div className="stat-row">
               <div className="stat-card">
-                <div className="stat-label">衣橱单品总数</div>
+                <div className="stat-label">{t.insights.totalItems}</div>
                 <div className="stat-value">{activeItems.length}</div>
               </div>
               <div className="stat-card">
-                <div className="stat-label">累计穿着次数</div>
+                <div className="stat-label">{t.insights.totalWears}</div>
                 <div className="stat-value">{totalWears}</div>
               </div>
               <div className="stat-card">
-                <div className="stat-label">平均单次成本</div>
-                <div className="stat-value">¥{avgCpw}</div>
+                <div className="stat-label">{t.insights.avgCpw}</div>
+                <div className="stat-value">{formatPrice(avgCpw, currency)}</div>
               </div>
               <div className="stat-card">
-                <div className="stat-label">已学习偏好反馈</div>
+                <div className="stat-label">{t.insights.feedbackCount}</div>
                 <div className="stat-value">{Number(prefs.likeCount || 0) + Number(prefs.dislikeCount || 0)}</div>
               </div>
             </div>
@@ -984,12 +1040,12 @@ export default function App() {
 
             <div className="insights-grid">
               <div className="insight-card">
-                <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 16 }}>风格偏好权重分布</h3>
+                <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 16 }}>{t.insights.styleDist}</h3>
                 {styleBreakdown.map((s) => (
                   <div key={s.key} className="bar-row">
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                      <span>{s.label}</span>
-                      <span style={{ color: 'var(--ink-muted)' }}>{s.count} 件 · 权重 {s.weight >= 0 ? `+${s.weight}` : s.weight}</span>
+                      <span>{t.styles[s.key] || s.label}</span>
+                      <span style={{ color: 'var(--ink-muted)' }}>{s.count} · {s.weight >= 0 ? `+${s.weight}` : s.weight}</span>
                     </div>
                     <div className="bar-track">
                       <div
@@ -1005,7 +1061,7 @@ export default function App() {
               </div>
 
               <div className="insight-card">
-                <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 16 }}>高频穿着单品 Top 5</h3>
+                <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 16 }}>{t.insights.topWorn}</h3>
                 {[...activeItems]
                   .sort((a, b) => (b.wearCount || 0) - (a.wearCount || 0))
                   .slice(0, 5)
@@ -1016,17 +1072,17 @@ export default function App() {
                         <div>
                           <div style={{ fontSize: 13.5, fontWeight: 500 }}>{item.name}</div>
                           <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-                            单次成本 ¥{item.wearCount ? Math.round((item.price || 0) / item.wearCount) : item.price || 0}
+                            {t.insights.cpw(formatPrice(item.wearCount ? Math.round((item.price || 0) / item.wearCount) : item.price || 0, currency))}
                           </div>
                         </div>
                       </div>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--sage)' }}>{item.wearCount || 0} 次</span>
+                      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--sage)' }}>{t.insights.times(item.wearCount || 0)}</span>
                     </div>
                   ))}
               </div>
 
               <div className="insight-card">
-                <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 14 }}>衣橱结构补全建议</h3>
+                <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 14 }}>{t.insights.gapsTitle}</h3>
                 <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13.5, color: 'var(--ink-secondary)' }}>
                   <li style={{ display: 'flex', gap: 8 }}>
                     <Check size={16} color="var(--sage)" style={{ flexShrink: 0, marginTop: 2 }} />
