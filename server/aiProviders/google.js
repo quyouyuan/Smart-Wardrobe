@@ -58,8 +58,8 @@ export class GoogleGeminiProvider extends BaseAIProvider {
 
   getModels() {
     return {
-      recognition: process.env.GEMINI_VL_MODEL || 'gemini-2.5-flash',
-      tryon: process.env.GEMINI_TRYON_MODEL || 'gemini-2.5-flash-image-preview',
+      recognition: process.env.GEMINI_VL_MODEL || 'gemini-3.5-flash',
+      tryon: process.env.GEMINI_TRYON_MODEL || 'gemini-3.1-flash-image',
     };
   }
 
@@ -79,44 +79,61 @@ export class GoogleGeminiProvider extends BaseAIProvider {
       throw err;
     }
 
-    const model = this.getModels().recognition;
-    const upstream = await fetch(
-      `${this.baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                part,
-                { text: buildRecognitionPrompt(filename) },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: 'application/json',
-          },
-        }),
-      }
-    );
+    const primaryModel = this.getModels().recognition;
+    const candidateModels =
+      primaryModel === 'gemini-3.5-flash'
+        ? ['gemini-3.5-flash', 'gemini-3.5-flash-lite']
+        : [primaryModel];
 
-    const data = await upstream.json();
-    if (!upstream.ok) {
+    let lastErr = null;
+    for (const model of candidateModels) {
+      const upstream = await fetch(
+        `${this.baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': this.apiKey,
+          },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  part,
+                  { text: buildRecognitionPrompt(filename) },
+                ],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: 'application/json',
+            },
+          }),
+        }
+      );
+
+      const data = await upstream.json();
+      if (upstream.ok) {
+        const rawText =
+          data?.candidates?.[0]?.content?.parts
+            ?.map((p) => p.text || '')
+            .join('') || '{}';
+        const parsed = parseModelJson(rawText);
+        return { provider: this.id, model, result: parsed };
+      }
+
       const err = new Error(data?.error?.message || 'Google Gemini 识别调用失败');
       err.code = data?.error?.status || 'GEMINI_ERROR';
       err.status = upstream.status;
-      throw err;
+      lastErr = err;
+      // Retry on fallback model only for transient demand / rate limits
+      if (upstream.status !== 429 && upstream.status !== 503) {
+        throw err;
+      }
     }
 
-    const rawText =
-      data?.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || '')
-        .join('') || '{}';
-    const parsed = parseModelJson(rawText);
-    return { provider: this.id, model, result: parsed };
+    throw lastErr;
   }
 
   async submitTryOn({ personUrl, topUrl, bottomUrl }) {
@@ -142,10 +159,13 @@ export class GoogleGeminiProvider extends BaseAIProvider {
     if (bottomPart) parts.push(bottomPart);
 
     const upstream = await fetch(
-      `${this.baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`,
+      `${this.baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': this.apiKey,
+        },
         body: JSON.stringify({
           contents: [{ role: 'user', parts }],
           generationConfig: {
@@ -157,8 +177,19 @@ export class GoogleGeminiProvider extends BaseAIProvider {
 
     const data = await upstream.json();
     if (!upstream.ok) {
-      const err = new Error(data?.error?.message || 'Google Gemini 试穿生成失败');
-      err.code = data?.error?.status || 'GEMINI_TRYON_FAILED';
+      const rawMsg = data?.error?.message || 'Google Gemini 试穿生成失败';
+      const isFreeTierImageLimitZero =
+        upstream.status === 429 &&
+        /free_tier/i.test(rawMsg) &&
+        /limit:\s*0/i.test(rawMsg);
+      const err = new Error(
+        isFreeTierImageLimitZero
+          ? `当前 Google Gemini API Key 处于免费版，图像生成模型（${model}）的免费配额为 0。请在 Google AI Studio 为该密钥绑定计费，或切换至已配置密钥的其他试穿引擎。`
+          : rawMsg
+      );
+      err.code = isFreeTierImageLimitZero
+        ? 'GEMINI_IMAGE_BILLING_REQUIRED'
+        : data?.error?.status || 'GEMINI_TRYON_FAILED';
       err.status = upstream.status || 502;
       throw err;
     }
