@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pencil, Trash2, Check, X } from 'lucide-react';
 import { OCCASION_LABELS, STYLE_LABELS, getOffsetDate } from '../data/wardrobeData.js';
+import { GarmentIllustration } from './GarmentIllustration.jsx';
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const MOODS = ['从容自信', '清爽利落', '温柔优雅', '松弛舒适'];
@@ -192,9 +193,40 @@ export function CalendarView({
                     )}
                   </span>
                   {cell.logs[0] && (
-                    <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 500, lineHeight: 1.2 }}>
-                      {cell.logs[0].outfitTitle.slice(0, 6)}
-                    </span>
+                    <>
+                      <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 500, lineHeight: 1.2 }}>
+                        {cell.logs[0].outfitTitle.slice(0, 6)}
+                      </span>
+                      <div style={{ display: 'flex', gap: 3, marginTop: 2, alignItems: 'center' }}>
+                        {(cell.logs[0].itemIds || []).slice(0, 3).map((id) => {
+                          const it = itemMap[id];
+                          return it ? (
+                            <div
+                              key={id}
+                              style={{
+                                width: 20,
+                                height: 22,
+                                borderRadius: 4,
+                                background: 'var(--surface)',
+                                border: '1px solid var(--border)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                overflow: 'hidden',
+                              }}
+                              title={it.name}
+                            >
+                              <GarmentIllustration
+                                silhouette={it.silhouette}
+                                colorHex={it.colorHex}
+                                imageUrl={it.imageUrl}
+                                alt={it.name}
+                              />
+                            </div>
+                          ) : null;
+                        })}
+                      </div>
+                    </>
                   )}
                   <div className="cal-dot-row">
                     {cell.logs.map((l) => (
@@ -243,11 +275,33 @@ export function CalendarView({
                     )}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 5 }}>
+                <div style={{ display: 'flex', gap: 6 }}>
                   {(day.logs[0]?.itemIds || []).slice(0, 5).map((id) => {
                     const it = itemMap[id];
                     return it ? (
-                      <span key={id} className="color-dot" style={{ background: it.colorHex, width: 14, height: 14 }} title={it.name} />
+                      <div
+                        key={id}
+                        style={{
+                          width: 38,
+                          height: 44,
+                          borderRadius: 8,
+                          background: 'var(--surface)',
+                          border: '1px solid var(--border)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          padding: 2,
+                          overflow: 'hidden',
+                        }}
+                        title={it.name}
+                      >
+                        <GarmentIllustration
+                          silhouette={it.silhouette}
+                          colorHex={it.colorHex}
+                          imageUrl={it.imageUrl}
+                          alt={it.name}
+                        />
+                      </div>
                     ) : null;
                   })}
                 </div>
@@ -388,7 +442,39 @@ export function CalendarView({
                     </div>
                   )}
                 </div>
-                {log.notes && <p style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 6 }}>{log.notes}</p>}
+                {log.itemIds && log.itemIds.length > 0 && (
+                  <div
+                    className="outfit-items-strip"
+                    style={{
+                      marginTop: 10,
+                      padding: 8,
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(60px, 1fr))',
+                      background: 'var(--surface)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    {log.itemIds.map((id) => {
+                      const it = itemMap[id];
+                      if (!it) return null;
+                      return (
+                        <div key={id} className="outfit-mini-item" title={it.name}>
+                          <div className="outfit-mini-box" style={{ height: 60, background: 'var(--bg)' }}>
+                            <GarmentIllustration
+                              silhouette={it.silhouette}
+                              colorHex={it.colorHex}
+                              imageUrl={it.imageUrl}
+                              alt={it.name}
+                            />
+                          </div>
+                          <span className="outfit-mini-name" style={{ maxWidth: 62 }}>
+                            {it.colorName}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {log.notes && <p style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 8 }}>{log.notes}</p>}
               </>
             )}
           </div>
