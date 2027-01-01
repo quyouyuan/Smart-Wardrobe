@@ -247,14 +247,17 @@ export default function App() {
   const activeItems = user && cloudItems.length > 0 ? cloudItems : DEMO_WARDROBE;
   const activeLogs = user && cloudLogs.length > 0 ? cloudLogs : DEMO_LOGS;
 
-  // Keep try-on slots pointing to valid items
+  // Keep non-empty try-on slots pointing to valid items when switching wardrobes
   useEffect(() => {
-    const hasValid = Object.values(tryOnSlots).some((id) => activeItems.some((i) => i.id === id));
+    const selectedValues = Object.values(tryOnSlots).filter(Boolean);
+    if (selectedValues.length === 0) return;
+    const hasValid = selectedValues.some((id) => activeItems.some((i) => i.id === id));
     if (!hasValid && activeItems.length > 0) {
       setTryOnSlots({
         outerwear: activeItems.find((i) => i.category === 'outerwear')?.id || null,
         top: activeItems.find((i) => i.category === 'top')?.id || null,
         bottom: activeItems.find((i) => i.category === 'bottom')?.id || null,
+        dress: null,
         shoes: activeItems.find((i) => i.category === 'shoes')?.id || null,
         accessory: activeItems.find((i) => i.category === 'accessory')?.id || null,
       });
@@ -1021,7 +1024,27 @@ export default function App() {
             <TryOnStudio
               items={activeItems}
               selectedIds={tryOnSlots}
-              onSelectSlot={(slot, id) => setTryOnSlots((prev) => ({ ...prev, [slot]: id }))}
+              onSelectSlot={(slot, id) =>
+                setTryOnSlots((prev) => {
+                  if (slot === 'dress' && id) {
+                    return { ...prev, dress: id, top: null, bottom: null };
+                  }
+                  if ((slot === 'top' || slot === 'bottom') && id) {
+                    return { ...prev, [slot]: id, dress: null };
+                  }
+                  return { ...prev, [slot]: id };
+                })
+              }
+              onClearAll={() =>
+                setTryOnSlots({
+                  outerwear: null,
+                  top: null,
+                  bottom: null,
+                  dress: null,
+                  shoes: null,
+                  accessory: null,
+                })
+              }
               onRandomize={handleRandomTryOn}
               onSaveOutfit={handleSaveOutfit}
               onLogToday={(data) => handleLogOutfit(data)}

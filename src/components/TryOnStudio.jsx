@@ -1,18 +1,84 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Bookmark, CalendarPlus, RefreshCw, Sparkles, Wand2, Loader2, AlertCircle } from 'lucide-react';
+import {
+  Camera,
+  Bookmark,
+  CalendarPlus,
+  RefreshCw,
+  Sparkles,
+  Wand2,
+  Loader2,
+  AlertCircle,
+  RotateCcw,
+  Eye,
+  UserRound,
+} from 'lucide-react';
 import { GarmentIllustration } from './GarmentIllustration.jsx';
+import { VirtualAvatarModel, AVATAR_PRESETS } from './VirtualAvatarModel.jsx';
 import { isNeutralHex } from '../data/wardrobeData.js';
 
-const SLOT_CONFIG = [
+const PICKER_SLOTS = [
   { key: 'outerwear', label: '外套' },
   { key: 'top', label: '上装' },
   { key: 'bottom', label: '下装' },
+  { key: 'dress', label: '连衣裙' },
   { key: 'shoes', label: '鞋履' },
   { key: 'accessory', label: '配饰' },
 ];
 
-export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onSaveOutfit, onLogToday }) {
+/**
+ * Serializes an in-DOM SVG element into a PNG data URL on an offscreen canvas
+ * so both virtual avatars and illustrated wardrobe items can be submitted to AI try-on.
+ */
+function svgElementToPngDataUrl(svgEl, width = 512, height = 768) {
+  return new Promise((resolve) => {
+    if (!svgEl) {
+      resolve('');
+      return;
+    }
+    try {
+      const clone = svgEl.cloneNode(true);
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      const xml = new XMLSerializer().serializeToString(clone);
+      const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#F3F1ED';
+        ctx.fillRect(0, 0, width, height);
+        const scale = Math.min(width / img.width, height / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, (width - dw) / 2, (height - dh) / 2, dw, dh);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve('');
+      };
+      img.src = url;
+    } catch {
+      resolve('');
+    }
+  });
+}
+
+export function TryOnStudio({
+  items,
+  selectedIds,
+  onSelectSlot,
+  onClearAll,
+  onRandomize,
+  onSaveOutfit,
+  onLogToday,
+}) {
   const [portraitUrl, setPortraitUrl] = useState('');
+  const [showOriginalPortrait, setShowOriginalPortrait] = useState(false);
+  const [avatarPreset, setAvatarPreset] = useState('female-long');
   const [lookTitle, setLookTitle] = useState('今日虚拟试穿造型');
   const [aiStatus, setAiStatus] = useState({
     defaultProvider: 'google',
@@ -31,6 +97,8 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
   const [aiError, setAiError] = useState('');
   const [previewMode, setPreviewMode] = useState('layered'); // 'layered' | 'ai'
   const portraitRef = useRef(null);
+  const stageRef = useRef(null);
+  const slotBoardRef = useRef(null);
   const pollTimerRef = useRef(null);
 
   useEffect(() => {
@@ -52,7 +120,25 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
     (aiStatus.providers || []).find((p) => p.id === selectedProvider) ||
     { id: selectedProvider, label: 'Google Gemini · 多模态识别与试穿', configured: false };
 
-  const selectedItems = SLOT_CONFIG.map((slot) => ({
+  const outerwearItem = items.find((i) => i.id === selectedIds.outerwear) || null;
+  const topItem = items.find((i) => i.id === selectedIds.top) || null;
+  const bottomItem = items.find((i) => i.id === selectedIds.bottom) || null;
+  const dressItem = items.find((i) => i.id === selectedIds.dress) || null;
+  const shoesItem = items.find((i) => i.id === selectedIds.shoes) || null;
+  const accessoryItem = items.find((i) => i.id === selectedIds.accessory) || null;
+
+  // Keep symmetric 5 garment slots + 1 harmony card on the board
+  const boardSlots = [
+    { key: 'outerwear', label: '外套', item: outerwearItem },
+    dressItem
+      ? { key: 'dress', label: '连衣裙', item: dressItem }
+      : { key: 'top', label: '上装', item: topItem },
+    { key: 'bottom', label: '下装', item: dressItem ? null : bottomItem },
+    { key: 'shoes', label: '鞋履', item: shoesItem },
+    { key: 'accessory', label: '配饰', item: accessoryItem },
+  ];
+
+  const selectedItems = PICKER_SLOTS.map((slot) => ({
     ...slot,
     item: items.find((i) => i.id === selectedIds[slot.key]) || null,
   })).filter((s) => s.item);
@@ -75,28 +161,52 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
         canvas.height = Math.max(1, Math.round(img.height * scale));
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        setPortraitUrl(canvas.toDataURL('image/jpeg', 0.85));
+        setPortraitUrl(canvas.toDataURL('image/jpeg', 0.88));
+        setShowOriginalPortrait(false);
+        setPreviewMode('layered');
         setAiError('');
       };
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const resolveGarmentImage = async (item, slotKey) => {
+    if (!item) return '';
+    if (item.imageUrl) return item.imageUrl;
+    const svgEl = slotBoardRef.current?.querySelector(`[data-slot-key="${slotKey}"] svg`);
+    return svgElementToPngDataUrl(svgEl, 512, 512);
   };
 
   const handleGenerateAiTryOn = async () => {
     setAiError('');
-    if (!portraitUrl) {
-      setAiError('请先点击右上角「上传人像底图」，上传一张全身或半身人像照片。');
+
+    const primaryTopSlot = dressItem
+      ? { key: 'dress', item: dressItem }
+      : outerwearItem
+        ? { key: 'outerwear', item: outerwearItem }
+        : topItem
+          ? { key: 'top', item: topItem }
+          : null;
+    const primaryBottomSlot = dressItem ? null : bottomItem ? { key: 'bottom', item: bottomItem } : null;
+
+    if (!primaryTopSlot && !primaryBottomSlot) {
+      setAiError('请先在右侧至少选择一件上装、外套、连衣裙或下装，再点击生成 AI 试穿效果图。');
       return;
     }
 
-    const topItem = items.find((i) => i.id === selectedIds.outerwear) || items.find((i) => i.id === selectedIds.top);
-    const bottomItem = items.find((i) => i.id === selectedIds.bottom);
+    let personImage = portraitUrl;
+    if (!personImage) {
+      const avatarSvg = stageRef.current?.querySelector('svg');
+      personImage = await svgElementToPngDataUrl(avatarSvg, 560, 920);
+    }
 
-    const topImage = topItem?.imageUrl || '';
-    const bottomImage = bottomItem?.imageUrl || '';
+    const topImage = primaryTopSlot ? await resolveGarmentImage(primaryTopSlot.item, primaryTopSlot.key) : '';
+    const bottomImage = primaryBottomSlot ? await resolveGarmentImage(primaryBottomSlot.item, primaryBottomSlot.key) : '';
+
     if (!topImage && !bottomImage) {
-      setAiError('当前选中的单品暂无实拍图片；请先在「智能衣橱」上传至少一件上装或下装实拍图后再生成 AI 效果图。');
+      setAiError('未能准备衣物预览图，请刷新重试或上传衣物实拍图。');
       return;
     }
 
@@ -110,7 +220,7 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           provider: selectedProvider,
-          personImage: portraitUrl,
+          personImage,
           topGarmentImage: topImage || undefined,
           bottomGarmentImage: bottomImage || undefined,
         }),
@@ -123,7 +233,6 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
         return;
       }
 
-      // If provider returns synchronous result (e.g. Google Gemini), display immediately
       if (data.status === 'SUCCEEDED' && data.imageUrl) {
         setAiResultUrl(data.imageUrl);
         setPreviewMode('ai');
@@ -189,6 +298,20 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
               <RefreshCw size={14} />
               换一组
             </button>
+            {onClearAll && (
+              <button
+                type="button"
+                id="btn-clear-tryon"
+                className="btn-ghost"
+                onClick={() => {
+                  onClearAll();
+                  setAiError('');
+                }}
+              >
+                <RotateCcw size={14} />
+                清空试穿
+              </button>
+            )}
             <button
               type="button"
               id="btn-ai-tryon"
@@ -202,7 +325,7 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
           </div>
         </div>
 
-        <div className="pill-group" style={{ marginBottom: 14 }}>
+        <div className="pill-group" style={{ marginBottom: 10 }}>
           {(aiStatus.providers || []).map((p) => (
             <button
               key={p.id}
@@ -224,6 +347,37 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
               {p.configured ? ' ✓' : ''}
             </button>
           ))}
+        </div>
+
+        {/* Virtual Character Model switcher (always available even without real portrait upload) */}
+        <div className="pill-group" style={{ marginBottom: 14, alignItems: 'center' }}>
+          {AVATAR_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className={`filter-pill ${!portraitUrl && avatarPreset === preset.id ? 'active' : ''}`}
+              style={{ fontSize: 11.5, padding: '4px 10px' }}
+              onClick={() => {
+                setPortraitUrl('');
+                setShowOriginalPortrait(false);
+                setPreviewMode('layered');
+                setAvatarPreset(preset.id);
+              }}
+            >
+              {preset.label}
+            </button>
+          ))}
+          {portraitUrl && (
+            <button
+              type="button"
+              className="filter-pill active"
+              style={{ fontSize: 11.5, padding: '4px 10px' }}
+              onClick={() => setShowOriginalPortrait((prev) => !prev)}
+            >
+              <Eye size={12} style={{ marginRight: 4, verticalAlign: '-2px' }} />
+              {showOriginalPortrait ? '恢复试穿叠加' : '对比原图'}
+            </button>
+          )}
         </div>
 
         {aiResultUrl && (
@@ -264,83 +418,134 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
         )}
 
         <div className="tryon-canvas-grid">
-          <div className="tryon-mannequin">
+          <div className="tryon-mannequin" ref={stageRef}>
             {previewMode === 'ai' && aiResultUrl ? (
               <img
                 src={aiResultUrl}
                 alt="AI 虚拟试穿效果图"
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#EFECE7' }}
               />
-            ) : (
+            ) : portraitUrl ? (
               <>
-                {portraitUrl ? (
-                  <img
-                    src={portraitUrl}
-                    alt="试穿底图"
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.92 }}
-                  />
-                ) : (
-                  <svg viewBox="0 0 220 380" style={{ width: '100%', height: '100%', maxWidth: 210 }} aria-label="试衣人台预览">
-                    <circle cx="110" cy="46" r="22" fill="#e6dfd7" stroke="rgba(26,24,22,0.12)" />
-                    <path d="M98 68 L122 68 L126 88 L94 88 Z" fill="#e6dfd7" />
-                    <path d="M62 96 Q110 80 158 96 L146 210 Q110 218 74 210 Z" fill="#ded6cc" opacity="0.7" />
-                    <path d="M74 210 L146 210 L138 340 L114 340 L110 250 L106 340 L82 340 Z" fill="#d7cec3" opacity="0.6" />
-                  </svg>
+                <img
+                  src={portraitUrl}
+                  alt="用户人像试穿底图"
+                  style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#EFECE7' }}
+                />
+
+                {!showOriginalPortrait && (
+                  <>
+                    {!dressItem && topItem && (
+                      <div style={{ position: 'absolute', top: '22%', width: '44%', opacity: 0.92, pointerEvents: 'none', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.12))' }}>
+                        <GarmentIllustration silhouette={topItem.silhouette} colorHex={topItem.colorHex} imageUrl={topItem.imageUrl} alt={topItem.name} />
+                      </div>
+                    )}
+                    {!dressItem && bottomItem && (
+                      <div style={{ position: 'absolute', top: '48%', width: '42%', opacity: 0.92, pointerEvents: 'none', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.12))' }}>
+                        <GarmentIllustration silhouette={bottomItem.silhouette} colorHex={bottomItem.colorHex} imageUrl={bottomItem.imageUrl} alt={bottomItem.name} />
+                      </div>
+                    )}
+                    {dressItem && (
+                      <div style={{ position: 'absolute', top: '23%', width: '46%', opacity: 0.92, pointerEvents: 'none', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.14))' }}>
+                        <GarmentIllustration silhouette={dressItem.silhouette} colorHex={dressItem.colorHex} imageUrl={dressItem.imageUrl} alt={dressItem.name} />
+                      </div>
+                    )}
+                    {outerwearItem && (
+                      <div style={{ position: 'absolute', top: '21%', width: '49%', opacity: 0.9, pointerEvents: 'none', filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.16))' }}>
+                        <GarmentIllustration silhouette={outerwearItem.silhouette} colorHex={outerwearItem.colorHex} imageUrl={outerwearItem.imageUrl} alt={outerwearItem.name} />
+                      </div>
+                    )}
+                    {shoesItem && (
+                      <div style={{ position: 'absolute', bottom: '2%', width: '28%', opacity: 0.92, pointerEvents: 'none' }}>
+                        <GarmentIllustration silhouette={shoesItem.silhouette} colorHex={shoesItem.colorHex} imageUrl={shoesItem.imageUrl} alt={shoesItem.name} />
+                      </div>
+                    )}
+                    {accessoryItem && (
+                      <div style={{ position: 'absolute', top: '53%', right: '8%', width: '24%', opacity: 0.95, pointerEvents: 'none', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.14))' }}>
+                        <GarmentIllustration silhouette={accessoryItem.silhouette} colorHex={accessoryItem.colorHex} imageUrl={accessoryItem.imageUrl} alt={accessoryItem.name} />
+                      </div>
+                    )}
+                  </>
                 )}
 
-                {selectedIds.top && (
-                  <div style={{ position: 'absolute', top: 68, width: 142, opacity: portraitUrl ? 0.88 : 1, pointerEvents: 'none' }}>
-                    <GarmentIllustration
-                      silhouette={items.find((i) => i.id === selectedIds.top)?.silhouette}
-                      colorHex={items.find((i) => i.id === selectedIds.top)?.colorHex}
-                    />
-                  </div>
-                )}
-                {selectedIds.outerwear && (
-                  <div style={{ position: 'absolute', top: 60, width: 162, opacity: portraitUrl ? 0.82 : 0.96, pointerEvents: 'none' }}>
-                    <GarmentIllustration
-                      silhouette={items.find((i) => i.id === selectedIds.outerwear)?.silhouette}
-                      colorHex={items.find((i) => i.id === selectedIds.outerwear)?.colorHex}
-                    />
-                  </div>
-                )}
-                {selectedIds.bottom && (
-                  <div style={{ position: 'absolute', top: 185, width: 132, opacity: portraitUrl ? 0.88 : 1, pointerEvents: 'none' }}>
-                    <GarmentIllustration
-                      silhouette={items.find((i) => i.id === selectedIds.bottom)?.silhouette}
-                      colorHex={items.find((i) => i.id === selectedIds.bottom)?.colorHex}
-                    />
-                  </div>
-                )}
-                {selectedIds.shoes && (
-                  <div style={{ position: 'absolute', bottom: 10, width: 76, opacity: 0.95, pointerEvents: 'none' }}>
-                    <GarmentIllustration
-                      silhouette={items.find((i) => i.id === selectedIds.shoes)?.silhouette}
-                      colorHex={items.find((i) => i.id === selectedIds.shoes)?.colorHex}
-                    />
-                  </div>
-                )}
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: 10,
+                    right: 10,
+                    bottom: 10,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 6,
+                  }}
+                >
+                  <span
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      background: 'rgba(255,255,255,0.9)',
+                      border: '1px solid rgba(26,24,22,0.08)',
+                      fontSize: 11,
+                      color: 'var(--ink-secondary)',
+                    }}
+                  >
+                    {showOriginalPortrait ? '人像原图' : selectedItems.length ? '人像底图 · 试穿叠加中' : '人像底图（未选单品）'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPortraitUrl('');
+                      setShowOriginalPortrait(false);
+                    }}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      background: 'rgba(26,24,22,0.78)',
+                      color: '#fff',
+                      fontSize: 11,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    <UserRound size={11} />
+                    切回虚拟人物
+                  </button>
+                </div>
               </>
+            ) : (
+              <VirtualAvatarModel
+                presetId={avatarPreset}
+                outerwear={outerwearItem}
+                top={topItem}
+                bottom={bottomItem}
+                dress={dressItem}
+                shoes={shoesItem}
+                accessory={accessoryItem}
+              />
             )}
           </div>
 
-          <div className="tryon-layer-board">
-            {SLOT_CONFIG.map((slot) => {
-              const item = items.find((i) => i.id === selectedIds[slot.key]);
-              return (
-                <div key={slot.key} className="tryon-slot">
-                  <span className="tryon-slot-label">{slot.label}</span>
-                  {item ? (
-                    <>
-                      <GarmentIllustration silhouette={item.silhouette} colorHex={item.colorHex} imageUrl={item.imageUrl} alt={item.name} />
-                      <span style={{ fontSize: 11.5, fontWeight: 500 }}>{item.name.slice(0, 8)}</span>
-                    </>
-                  ) : (
-                    <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>未选择</span>
-                  )}
-                </div>
-              );
-            })}
+          <div className="tryon-layer-board" ref={slotBoardRef}>
+            {boardSlots.map((slot) => (
+              <div key={slot.key} className="tryon-slot" data-slot-key={slot.key}>
+                <span className="tryon-slot-label">{slot.label}</span>
+                {slot.item ? (
+                  <>
+                    <GarmentIllustration
+                      silhouette={slot.item.silhouette}
+                      colorHex={slot.item.colorHex}
+                      imageUrl={slot.item.imageUrl}
+                      alt={slot.item.name}
+                    />
+                    <span style={{ fontSize: 11.5, fontWeight: 500 }}>{slot.item.name.slice(0, 8)}</span>
+                  </>
+                ) : (
+                  <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>未选择</span>
+                )}
+              </div>
+            ))}
             <div className="tryon-slot" style={{ background: 'var(--surface-soft)' }}>
               <span className="tryon-slot-label">色彩和谐度</span>
               <span style={{ fontFamily: 'var(--font-display)', fontSize: 30, fontWeight: 600, color: 'var(--sage)' }}>
@@ -395,10 +600,10 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--accent)', fontWeight: 500 }}>
           <Sparkles size={14} />
-          点击单品实时替换试衣台层叠搭配
+          点击单品实时替换虚拟人物或人像试穿搭配
         </div>
 
-        {SLOT_CONFIG.map((slot) => {
+        {PICKER_SLOTS.map((slot) => {
           const candidates = items.filter((i) => i.category === slot.key);
           if (!candidates.length) return null;
           return (

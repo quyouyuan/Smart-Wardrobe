@@ -717,8 +717,8 @@ button {
 
 .tryon-mannequin {
   position: relative;
-  height: 410px;
-  background: rgba(255, 255, 255, 0.72);
+  height: 432px;
+  background: #efece7;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   display: flex;
