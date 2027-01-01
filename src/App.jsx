@@ -410,6 +410,53 @@ export default function App() {
     }
   };
 
+  const handleUpdateLog = async (logId, payload) => {
+    const currentUser = await ensureSignedIn();
+    if (!currentUser) return;
+    try {
+      await updateDoc(doc(db, 'outfitLogs', logId), payload);
+      showToast('已更新穿搭记录');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `outfitLogs/${logId}`);
+    }
+  };
+
+  const handleDeleteLog = async (log) => {
+    if (log.isDemo) {
+      showToast('示例记录仅供预览');
+      return;
+    }
+    const currentUser = await ensureSignedIn();
+    if (!currentUser) return;
+    try {
+      await deleteDoc(doc(db, 'outfitLogs', log.id));
+      showToast('已删除穿搭记录');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `outfitLogs/${log.id}`);
+    }
+  };
+
+  const handleSaveProfile = async (profilePayload) => {
+    setPrefs((prev) => ({ ...prev, ...profilePayload }));
+    const currentUser = await ensureSignedIn();
+    if (!currentUser) return;
+    try {
+      await setDoc(
+        doc(db, 'userPreferences', currentUser.uid),
+        {
+          ownerId: currentUser.uid,
+          city: prefs.city || 'taipei',
+          ...profilePayload,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+      showToast('已保存个人身型与风格档案，推荐权重已同步更新');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `userPreferences/${currentUser.uid}`);
+    }
+  };
+
   const archivedCount = useMemo(
     () => activeItems.filter((item) => Boolean(item.archived)).length,
     [activeItems]
@@ -443,8 +490,24 @@ export default function App() {
         occasion,
         styleFilter,
         styleScores: prefs.styleScores || {},
+        warmthBias: prefs.warmthBias || 0,
+        skinTone: prefs.skinTone || 'neutral',
+        fitPreference: prefs.fitPreference || 'regular',
+        avoidColors: prefs.avoidColors || [],
+        avoidElements: prefs.avoidElements || '',
       }),
-    [visibleWardrobeItems, weather, occasion, styleFilter, prefs.styleScores]
+    [
+      visibleWardrobeItems,
+      weather,
+      occasion,
+      styleFilter,
+      prefs.styleScores,
+      prefs.warmthBias,
+      prefs.skinTone,
+      prefs.fitPreference,
+      prefs.avoidColors,
+      prefs.avoidElements,
+    ]
   );
 
   // Build 14-day calendar window around today
