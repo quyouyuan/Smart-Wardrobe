@@ -73,6 +73,13 @@
       "properties": {
         "ownerId": { "type": "string", "maxLength": 128 },
         "city": { "type": "string", "maxLength": 40 },
+        "heightCm": { "type": "integer", "description": "Height in centimeters (100-230)" },
+        "weightKg": { "type": "integer", "description": "Weight in kilograms (30-200)" },
+        "clothingSize": { "type": "string", "description": "Default garment size (XS/S/M/L/XL/XXL)", "maxLength": 16 },
+        "skinTone": { "type": "string", "description": "warm | cool | neutral", "pattern": "^(warm|cool|neutral)$" },
+        "fitPreference": { "type": "string", "description": "slim | regular | relaxed | oversized", "pattern": "^(slim|regular|relaxed|oversized)$" },
+        "avoidColors": { "type": "array", "description": "Color names to avoid in recommendations" },
+        "avoidElements": { "type": "string", "description": "Comma-separated style/fabric keywords to avoid", "maxLength": 120 },
         "preferredStyles": { "type": "array" },
         "preferredColors": { "type": "array" },
         "warmthBias": { "type": "integer" },

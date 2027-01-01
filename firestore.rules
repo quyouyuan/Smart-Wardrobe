@@ -156,11 +156,20 @@ service cloud.firestore {
     function isValidUserPreference(data) {
       return data.keys().hasAll(['ownerId'])
         && data.keys().hasOnly([
-          'ownerId', 'city', 'preferredStyles', 'preferredColors',
-          'warmthBias', 'likeCount', 'dislikeCount', 'styleScores', 'updatedAt'
+          'ownerId', 'city', 'heightCm', 'weightKg', 'clothingSize',
+          'skinTone', 'fitPreference', 'avoidColors', 'avoidElements',
+          'preferredStyles', 'preferredColors', 'warmthBias',
+          'likeCount', 'dislikeCount', 'styleScores', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId.size() <= 128
         && (!('city' in data) || (data.city is string && data.city.size() <= 40))
+        && (!('heightCm' in data) || (data.heightCm is int && data.heightCm >= 100 && data.heightCm <= 230))
+        && (!('weightKg' in data) || (data.weightKg is int && data.weightKg >= 30 && data.weightKg <= 200))
+        && (!('clothingSize' in data) || (data.clothingSize is string && data.clothingSize.size() <= 16))
+        && (!('skinTone' in data) || (data.skinTone is string && data.skinTone.matches('^(warm|cool|neutral)$')))
+        && (!('fitPreference' in data) || (data.fitPreference is string && data.fitPreference.matches('^(slim|regular|relaxed|oversized)$')))
+        && (!('avoidColors' in data) || (data.avoidColors is list && data.avoidColors.size() <= 12))
+        && (!('avoidElements' in data) || (data.avoidElements is string && data.avoidElements.size() <= 120))
         && (!('preferredStyles' in data) || (data.preferredStyles is list && data.preferredStyles.size() <= 10))
         && (!('preferredColors' in data) || (data.preferredColors is list && data.preferredColors.size() <= 12))
         && (!('warmthBias' in data) || (data.warmthBias is int && data.warmthBias >= -5 && data.warmthBias <= 5))

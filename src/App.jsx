@@ -46,6 +46,7 @@ import {
 import { GarmentIllustration } from './components/GarmentIllustration.jsx';
 import { AddItemModal } from './components/AddItemModal.jsx';
 import { TryOnStudio } from './components/TryOnStudio.jsx';
+import { ProfileCard } from './components/ProfileCard.jsx';
 
 const TABS = [
   { id: 'wardrobe', label: '智能衣橱', icon: Shirt },
@@ -68,6 +69,13 @@ export default function App() {
   const [cloudLogs, setCloudLogs] = useState([]);
   const [prefs, setPrefs] = useState({
     city: 'taipei',
+    heightCm: 168,
+    weightKg: 56,
+    clothingSize: 'M',
+    skinTone: 'neutral',
+    fitPreference: 'regular',
+    avoidColors: [],
+    avoidElements: '',
     preferredStyles: ['minimalist', 'business'],
     preferredColors: ['暖驼色', '象牙白', '炭灰色'],
     warmthBias: 0,
@@ -1000,6 +1008,8 @@ export default function App() {
                 <div className="stat-value">{Number(prefs.likeCount || 0) + Number(prefs.dislikeCount || 0)}</div>
               </div>
             </div>
+
+            <ProfileCard prefs={prefs} onSave={handleSaveProfile} />
 
             <div className="insights-grid">
               <div className="insight-card">

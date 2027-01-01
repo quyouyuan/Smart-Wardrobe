@@ -445,11 +445,44 @@ export async function analyzeGarmentImage(file) {
   };
 }
 
+export const SKIN_TONE_LABELS = {
+  warm: '暖调肤色',
+  cool: '冷调肤色',
+  neutral: '中性肤色',
+};
+
+export const FIT_LABELS = {
+  slim: '修身利落',
+  regular: '合身标准',
+  relaxed: '宽松松弛',
+  oversized: '廓形潮流',
+};
+
+const SKIN_TONE_COLOR_AFFINITY = {
+  warm: ['暖驼色', '燕麦米', '象牙白', '琥珀棕', '酒红色'],
+  cool: ['浅灰蓝', '深海军蓝', '炭灰色', '鼠尾草绿', '雾霾粉', '曜石黑'],
+  neutral: ['象牙白', '燕麦米', '炭灰色', '暖驼色', '深海军蓝'],
+};
+
 /**
  * Generates personalized outfit recommendations scored by weather warmth,
- * color harmony, occasion match, and learned user style weights.
+ * color harmony, occasion match, learned user style weights, and body/style profile.
  */
-export function generateRecommendations(items, { tempC = 19, weatherTag = 'cloudy', occasion = 'commute', styleFilter = 'all', styleScores = {} }) {
+export function generateRecommendations(
+  items,
+  {
+    tempC = 19,
+    weatherTag = 'cloudy',
+    occasion = 'commute',
+    styleFilter = 'all',
+    styleScores = {},
+    warmthBias = 0,
+    skinTone = 'neutral',
+    fitPreference = 'regular',
+    avoidColors = [],
+    avoidElements = '',
+  }
+) {
   const outerwear = items.filter((i) => i.category === 'outerwear');
   const tops = items.filter((i) => i.category === 'top');
   const bottoms = items.filter((i) => i.category === 'bottom');
@@ -457,8 +490,16 @@ export function generateRecommendations(items, { tempC = 19, weatherTag = 'cloud
   const shoes = items.filter((i) => i.category === 'shoes');
   const accessories = items.filter((i) => i.category === 'accessory');
 
-  const targetWarmth = tempC <= 8 ? 10 : tempC <= 15 ? 8 : tempC <= 21 ? 6 : tempC <= 26 ? 4 : 3;
-  const needsOuterwear = tempC <= 22 || weatherTag === 'rain';
+  const baseTargetWarmth = tempC <= 8 ? 10 : tempC <= 15 ? 8 : tempC <= 21 ? 6 : tempC <= 26 ? 4 : 3;
+  const targetWarmth = Math.max(2, Math.min(14, baseTargetWarmth + Number(warmthBias || 0)));
+  const needsOuterwear = tempC <= 22 || weatherTag === 'rain' || Number(warmthBias || 0) >= 2;
+
+  const avoidColorSet = new Set(Array.isArray(avoidColors) ? avoidColors : []);
+  const avoidKeywords = String(avoidElements || '')
+    .split(/[,，、\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const affinityColors = SKIN_TONE_COLOR_AFFINITY[skinTone] || SKIN_TONE_COLOR_AFFINITY.neutral;
 
   const candidates = [];
 
@@ -511,9 +552,43 @@ export function generateRecommendations(items, { tempC = 19, weatherTag = 'cloud
             ? 8
             : 2;
 
-    const score = Math.max(65, Math.min(99, Math.round(warmthScore * 0.42 + harmonyScore * 0.4 + occasionBonus + filterBonus + learnedBonus)));
+    const skinMatches = picked.filter((i) => affinityColors.includes(i.colorName)).length;
+    const skinBonus = Math.min(8, skinMatches * 2);
+
+    const fitBonus =
+      (fitPreference === 'relaxed' || fitPreference === 'oversized') &&
+      picked.some((i) => /廓形|阔腿|宽松|直筒/.test(i.name || ''))
+        ? 4
+        : fitPreference === 'slim' && picked.some((i) => /修身|收腰|西裤|西装/.test(i.name || ''))
+          ? 4
+          : 0;
+
+    const avoidColorHits = picked.filter((i) => avoidColorSet.has(i.colorName)).length;
+    const avoidKeywordHits = avoidKeywords.length
+      ? picked.filter((i) => {
+          const hay = `${i.name || ''} ${i.fabric || ''} ${i.notes || ''}`.toLowerCase();
+          return avoidKeywords.some((kw) => hay.includes(kw));
+        }).length
+      : 0;
+
+    const penalty = avoidColorHits * 18 + avoidKeywordHits * 14;
+
+    const score = Math.max(
+      45,
+      Math.min(
+        99,
+        Math.round(warmthScore * 0.4 + harmonyScore * 0.36 + occasionBonus + filterBonus + learnedBonus + skinBonus + fitBonus - penalty)
+      )
+    );
     const primary = picked[0];
     const title = `${primary.colorName}${STYLE_LABELS[dominantStyle] || '日常'}组合`;
+
+    const reasonParts = [
+      `${tempC}°C ${weatherTag === 'rain' ? '雨天' : '适宜温度'}下保暖度匹配 ${Math.round(warmthScore)}%`,
+      `${neutralCount} 件中性色构建色阶`,
+    ];
+    if (skinMatches > 0) reasonParts.push(`契合${SKIN_TONE_LABELS[skinTone] || '中性肤色'}`);
+    if (avoidColorHits > 0) reasonParts.push(`含 ${avoidColorHits} 件避雷色`);
 
     return {
       key: picked.map((i) => i.id).join('__'),
@@ -527,7 +602,7 @@ export function generateRecommendations(items, { tempC = 19, weatherTag = 'cloud
       score,
       warmthScore: Math.round(warmthScore),
       harmonyScore: Math.round(harmonyScore),
-      reason: `${tempC}°C ${weatherTag === 'rain' ? '雨天' : '适宜温度'}下保暖度匹配 ${Math.round(warmthScore)}%，${neutralCount} 件中性色单品构建高级色阶层次。`,
+      reason: `${reasonParts.join('，')}。`,
     };
   });
 
