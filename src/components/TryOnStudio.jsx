@@ -14,7 +14,16 @@ const SLOT_CONFIG = [
 export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onSaveOutfit, onLogToday }) {
   const [portraitUrl, setPortraitUrl] = useState('');
   const [lookTitle, setLookTitle] = useState('今日虚拟试穿造型');
-  const [aiStatus, setAiStatus] = useState({ configured: false, provider: 'alibaba-dashscope' });
+  const [aiStatus, setAiStatus] = useState({
+    defaultProvider: 'alibaba',
+    configured: false,
+    providers: [
+      { id: 'alibaba', label: '阿里云百炼 · 通义 AI 试衣 (aitryon)', configured: false },
+      { id: 'volcengine', label: '火山引擎 · 豆包视觉与 AI 试衣', configured: false },
+      { id: 'tencent', label: '腾讯云 · 混元视觉与 AI 试衣', configured: false },
+    ],
+  });
+  const [selectedProvider, setSelectedProvider] = useState('alibaba');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiStageText, setAiStageText] = useState('');
   const [aiResultUrl, setAiResultUrl] = useState('');
@@ -27,13 +36,20 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
     fetch('/api/ai/status')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d) setAiStatus(d);
+        if (d) {
+          setAiStatus(d);
+          if (d.defaultProvider) setSelectedProvider(d.defaultProvider);
+        }
       })
       .catch(() => {});
     return () => {
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
     };
   }, []);
+
+  const currentProviderInfo =
+    (aiStatus.providers || []).find((p) => p.id === selectedProvider) ||
+    { id: selectedProvider, label: '阿里云百炼 · 通义 AI 试衣 (aitryon)', configured: false };
 
   const selectedItems = SLOT_CONFIG.map((slot) => ({
     ...slot,
@@ -85,13 +101,14 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
 
     if (pollTimerRef.current) clearInterval(pollTimerRef.current);
     setAiLoading(true);
-    setAiStageText('正在提交至阿里云百炼 AI 试衣引擎...');
+    setAiStageText(`正在提交至「${currentProviderInfo.label}」...`);
 
     try {
       const res = await fetch('/api/ai/tryon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          provider: selectedProvider,
           personImage: portraitUrl,
           topGarmentImage: topImage || undefined,
           bottomGarmentImage: bottomImage || undefined,
@@ -117,7 +134,7 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
           return;
         }
         try {
-          const poll = await fetch(`/api/ai/tryon/${data.taskId}`);
+          const poll = await fetch(`/api/ai/tryon/${data.taskId}?provider=${encodeURIComponent(selectedProvider)}`);
           const task = await poll.json();
           if (task.status === 'SUCCEEDED' && task.imageUrl) {
             clearInterval(pollTimerRef.current);
@@ -129,7 +146,7 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
             clearInterval(pollTimerRef.current);
             setAiLoading(false);
             setAiStageText('');
-            setAiError(task.message || '阿里云试衣任务生成失败');
+            setAiError(task.message || '试穿任务生成失败');
           }
         } catch {
           // continue polling
@@ -145,10 +162,10 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
   return (
     <div className="tryon-layout">
       <section className="tryon-stage">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
           <div>
             <span style={{ fontSize: 12, color: 'var(--ink-muted)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-              Virtual Try-On Studio · {aiStatus.configured ? '阿里云百炼已就绪' : '待配置阿里云 API Key'}
+              Virtual Try-On Studio · {currentProviderInfo.configured ? '引擎已就绪' : '待配置密钥'}
             </span>
             <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 600 }}>{lookTitle}</h3>
           </div>
@@ -173,6 +190,24 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
               {aiLoading ? 'AI 生成中...' : 'AI 生成试穿效果图'}
             </button>
           </div>
+        </div>
+
+        <div className="pill-group" style={{ marginBottom: 14 }}>
+          {(aiStatus.providers || []).map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className={`filter-pill ${selectedProvider === p.id ? 'active' : ''}`}
+              style={{ fontSize: 12, padding: '5px 12px' }}
+              onClick={() => {
+                setSelectedProvider(p.id);
+                setAiError('');
+              }}
+            >
+              {p.id === 'alibaba' ? '阿里云百炼 (默认)' : p.id === 'volcengine' ? '火山引擎' : '腾讯云'}
+              {p.configured ? ' ✓' : ''}
+            </button>
+          ))}
         </div>
 
         {aiResultUrl && (
