@@ -4,7 +4,8 @@
     "pages/recommend/index",
     "pages/tryon/index",
     "pages/calendar/index",
-    "pages/insights/index"
+    "pages/insights/index",
+    "pages/privacy/index"
   ],
   "window": {
     "navigationBarBackgroundColor": "#f7f5f2",
@@ -21,26 +22,37 @@
     "list": [
       {
         "pagePath": "pages/wardrobe/index",
-        "text": "衣橱"
+        "text": "衣橱",
+        "iconPath": "assets/tab/wardrobe.png",
+        "selectedIconPath": "assets/tab/wardrobe_active.png"
       },
       {
         "pagePath": "pages/recommend/index",
-        "text": "推荐"
+        "text": "推荐",
+        "iconPath": "assets/tab/recommend.png",
+        "selectedIconPath": "assets/tab/recommend_active.png"
       },
       {
         "pagePath": "pages/tryon/index",
-        "text": "试穿"
+        "text": "试穿",
+        "iconPath": "assets/tab/tryon.png",
+        "selectedIconPath": "assets/tab/tryon_active.png"
       },
       {
         "pagePath": "pages/calendar/index",
-        "text": "日历"
+        "text": "日历",
+        "iconPath": "assets/tab/calendar.png",
+        "selectedIconPath": "assets/tab/calendar_active.png"
       },
       {
         "pagePath": "pages/insights/index",
-        "text": "洞察"
+        "text": "洞察",
+        "iconPath": "assets/tab/insights.png",
+        "selectedIconPath": "assets/tab/insights_active.png"
       }
     ]
   },
   "sitemapLocation": "sitemap.json",
-  "style": "v2"
+  "style": "v2",
+  "__usePrivacyCheck__": true
 }

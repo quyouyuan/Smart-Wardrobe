@@ -39,7 +39,29 @@
       <button class="btn-ghost" style="width: 47%;" bindtap="onLogToday">记录今日 OOTD</button>
       <button class="btn-primary" style="width: 47%;" bindtap="onSaveOutfit">保存搭配方案</button>
     </view>
+
+    <view class="row-between" style="margin-top: 14rpx;">
+      <button class="btn-accent" style="width: 47%;" bindtap="onExportPoster">生成分享海报</button>
+      <button class="btn-ghost" style="width: 47%;" open-type="share">分享给好友</button>
+    </view>
   </view>
+
+  <view class="card">
+    <view style="font-size: 26rpx; font-weight: 600; margin-bottom: 12rpx;">AI 试穿引擎</view>
+    <scroll-view scroll-x="true" class="pill-scroll" style="margin-bottom: 0;">
+      <view
+        wx:for="{{aiProviders}}"
+        wx:key="id"
+        class="pill {{selectedProvider === item.id ? 'active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onSelectProvider"
+      >
+        {{item.label}}
+      </view>
+    </scroll-view>
+  </view>
+
+  <canvas type="2d" id="ootd-poster-canvas" style="position: fixed; left: -9999px; width: 600px; height: 820px;"></canvas>
 
   <view wx:for="{{slotPanels}}" wx:key="key" class="card">
     <view style="font-size: 28rpx; font-weight: 600; margin-bottom: 16rpx;">选择{{item.label}}</view>

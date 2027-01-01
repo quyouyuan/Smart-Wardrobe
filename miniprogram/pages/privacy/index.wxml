@@ -1,0 +1,43 @@
+<view class="page">
+  <view class="header">
+    <view>
+      <view class="title">隐私保护指引与协议</view>
+      <view class="subtitle">更新日期：{{updatedAt}} · Smart Wardrobe</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="sec-title">1. 我们收集的信息及用途</view>
+    <view class="sec-body">
+      • 相册与相机权限：仅在您主动点击「识别录入衣物」或「上传人像底图」时调用，用于衣物入库与虚拟试穿预览。
+    </view>
+    <view class="sec-body">
+      • 本地存储数据：您的衣橱单品、穿搭方案与 OOTD 日记默认保存在设备本地（wx.setStorageSync），您可随时长按删除或清空缓存。
+    </view>
+    <view class="sec-body">
+      • 网络请求：仅用于拉取所选城市的实时天气，以及在您主动点击「AI 生成试穿效果图」时将图片安全传输至云端推理接口。
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="sec-title">2. 用户服务协议要点</view>
+    <view class="sec-body">
+      • 本小程序提供智能衣橱整理、天气穿搭推荐、虚拟试穿预览与穿搭日程记录功能。
+    </view>
+    <view class="sec-body">
+      • 请确保您上传的人像与衣物图片不侵犯第三方肖像权或知识产权。
+    </view>
+    <view class="sec-body">
+      • AI 推荐与虚拟试穿结果仅供参考，实际穿着效果受材质、尺码与光线影响。
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="row-between" style="margin-bottom: 16rpx;">
+      <text style="font-weight: 600;">当前授权状态</text>
+      <text class="badge-sage">{{agreed ? '已同意' : '待确认'}}</text>
+    </view>
+    <button wx:if="{{!agreed}}" class="btn-primary" style="width: 100%; padding: 20rpx;" bindtap="onAgree">同意并继续使用</button>
+    <button wx:else class="btn-ghost" style="width: 100%; padding: 18rpx;" bindtap="onRevoke">撤回隐私授权</button>
+  </view>
+</view>

@@ -1,0 +1,13 @@
+.sec-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  margin-bottom: 14rpx;
+  color: #1a1816;
+}
+
+.sec-body {
+  font-size: 25rpx;
+  color: #554f49;
+  line-height: 1.65;
+  margin-bottom: 10rpx;
+}

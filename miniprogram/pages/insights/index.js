@@ -54,4 +54,15 @@ Page({
       topItems,
     });
   },
+
+  onOpenPrivacy() {
+    wx.navigateTo({ url: '/pages/privacy/index' });
+  },
+
+  onShareAppMessage() {
+    return {
+      title: 'Smart Wardrobe · 我的 AI 智能衣橱',
+      path: '/pages/wardrobe/index',
+    };
+  },
 });
