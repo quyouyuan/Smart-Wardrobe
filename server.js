@@ -3,10 +3,49 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth as getAdminAuth } from 'firebase-admin/auth';
+import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
 import { DEFAULT_PROVIDER_ID, getProvider, listProviders } from './server/aiProviders/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const firebaseAppletConfig = JSON.parse(
+  fs.readFileSync(path.join(__dirname, 'firebase-applet-config.json'), 'utf8')
+);
+
+let cachedAdmin = null;
+function getAdminServices() {
+  if (cachedAdmin) return cachedAdmin;
+  const adminApp = getApps().length
+    ? getApps()[0]
+    : initializeApp({ projectId: firebaseAppletConfig.projectId });
+  cachedAdmin = {
+    auth: getAdminAuth(adminApp),
+    db: getAdminFirestore(adminApp, firebaseAppletConfig.firestoreDatabaseId),
+  };
+  return cachedAdmin;
+}
+
+async function verifyBearerToken(req, res) {
+  const authHeader = String(req.get('authorization') || '');
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!match) {
+    res.status(401).json({ error: 'UNAUTHENTICATED', message: '缺少 Firebase ID Token (Authorization: Bearer ...)' });
+    return null;
+  }
+  try {
+    const { auth } = getAdminServices();
+    return await auth.verifyIdToken(match[1]);
+  } catch (err) {
+    res.status(401).json({
+      error: 'INVALID_TOKEN',
+      message: err instanceof Error ? err.message : 'Token 校验失败',
+    });
+    return null;
+  }
+}
 
 const app = express();
 const PORT = Number(process.env.PORT || 8080);
@@ -208,6 +247,155 @@ app.get('/api/weather', async (req, res) => {
       label: key === 'london' ? '小雨' : '多云',
       tag: key === 'london' ? 'rain' : 'cloudy',
       source: 'fallback',
+    });
+  }
+});
+
+// WeChat Mini Program integration status & code2Session -> Firebase Custom Token bridge
+app.get('/api/wechat/status', (_req, res) => {
+  res.json({
+    configured: Boolean(process.env.WECHAT_APPID && process.env.WECHAT_SECRET),
+    region: process.env.CLOUD_REGION || 'asia-east1',
+    syncSupported: true,
+  });
+});
+
+app.post('/api/wechat/jscode2session', async (req, res) => {
+  const appId = process.env.WECHAT_APPID || '';
+  const secret = process.env.WECHAT_SECRET || '';
+  const code = String(req.body?.code || '').trim();
+  if (!code) {
+    return res.status(400).json({ error: 'CODE_REQUIRED', message: '缺少 wx.login 返回的 code' });
+  }
+  if (!appId || !secret) {
+    return res.status(503).json({
+      configured: false,
+      error: 'WECHAT_CONFIG_NOT_SET',
+      message: '服务端尚未配置 WECHAT_APPID / WECHAT_SECRET，小程序当前以本地存储模式运行。',
+    });
+  }
+
+  try {
+    const url = `https://api.weixin.qq.com/sns/jscode2session?appid=${encodeURIComponent(appId)}&secret=${encodeURIComponent(secret)}&js_code=${encodeURIComponent(code)}&grant_type=authorization_code`;
+    const upstream = await fetch(url);
+    const data = await upstream.json();
+    if (!upstream.ok || data.errcode || !data.openid) {
+      return res.status(401).json({
+        error: 'WECHAT_LOGIN_FAILED',
+        errcode: data.errcode || upstream.status,
+        message: data.errmsg || '微信登录凭证校验失败',
+      });
+    }
+
+    const uid = `wx_${data.openid}`;
+    const { auth } = getAdminServices();
+    const customToken = await auth.createCustomToken(uid, { provider: 'wechat' });
+    return res.json({
+      configured: true,
+      uid,
+      customToken,
+    });
+  } catch (err) {
+    return res.status(502).json({
+      error: 'WECHAT_BRIDGE_ERROR',
+      message: err instanceof Error ? err.message : '微信登录桥接失败',
+    });
+  }
+});
+
+// Cross-platform cloud sync endpoints (strictly verified via Firebase Admin ID token)
+app.get('/api/sync/wardrobe', async (req, res) => {
+  const decoded = await verifyBearerToken(req, res);
+  if (!decoded) return;
+  try {
+    const { db } = getAdminServices();
+    const [itemsSnap, logsSnap, prefSnap] = await Promise.all([
+      db.collection('wardrobeItems').where('ownerId', '==', decoded.uid).limit(200).get(),
+      db.collection('outfitLogs').where('ownerId', '==', decoded.uid).limit(100).get(),
+      db.collection('userPreferences').doc(decoded.uid).get(),
+    ]);
+    return res.json({
+      uid: decoded.uid,
+      items: itemsSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+      logs: logsSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+      prefs: prefSnap.exists ? prefSnap.data() : null,
+      syncedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: 'SYNC_READ_FAILED',
+      message: err instanceof Error ? err.message : '云端拉取失败',
+    });
+  }
+});
+
+app.post('/api/sync/wardrobe', async (req, res) => {
+  const decoded = await verifyBearerToken(req, res);
+  if (!decoded) return;
+  const incomingItems = Array.isArray(req.body?.items) ? req.body.items.slice(0, 100) : [];
+  const incomingLogs = Array.isArray(req.body?.logs) ? req.body.logs.slice(0, 60) : [];
+
+  try {
+    const { db } = getAdminServices();
+    const batch = db.batch();
+    const now = new Date().toISOString();
+    let written = 0;
+
+    for (const item of incomingItems) {
+      if (!item || typeof item.name !== 'string' || !item.name.trim()) continue;
+      const rawId = String(item.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || crypto.randomUUID();
+      const docId = rawId.startsWith(`${decoded.uid}_`) ? rawId : `${decoded.uid}_${rawId}`;
+      const ref = db.collection('wardrobeItems').doc(docId);
+      batch.set(
+        ref,
+        {
+          ownerId: decoded.uid,
+          name: item.name.trim().slice(0, 80),
+          category: /^(top|bottom|outerwear|dress|shoes|accessory)$/.test(item.category) ? item.category : 'top',
+          colorName: String(item.colorName || '燕麦米').slice(0, 32),
+          colorHex: /^#[0-9a-fA-F]{6}$/.test(item.colorHex) ? item.colorHex : '#D8CFC2',
+          season: /^(spring|summer|autumn|winter|all)$/.test(item.season) ? item.season : 'all',
+          styleTag: /^(minimalist|business|casual|street|vintage|sporty)$/.test(item.styleTag) ? item.styleTag : 'minimalist',
+          fabric: String(item.fabric || '').slice(0, 40),
+          warmth: Math.min(5, Math.max(1, Math.round(Number(item.warmth) || 2))),
+          wearCount: Math.min(10000, Math.max(0, Math.round(Number(item.wearCount) || 0))),
+          price: Math.max(0, Number(item.price) || 0),
+          updatedAt: now,
+        },
+        { merge: true }
+      );
+      written += 1;
+    }
+
+    for (const log of incomingLogs) {
+      if (!log || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(log.date || ''))) continue;
+      const rawId = String(log.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || crypto.randomUUID();
+      const docId = rawId.startsWith(`${decoded.uid}_`) ? rawId : `${decoded.uid}_${rawId}`;
+      const ref = db.collection('outfitLogs').doc(docId);
+      batch.set(
+        ref,
+        {
+          ownerId: decoded.uid,
+          date: log.date,
+          outfitTitle: String(log.outfitTitle || '今日 OOTD').slice(0, 80),
+          itemIds: Array.isArray(log.itemIds) ? log.itemIds.slice(0, 12) : [],
+          weatherLabel: String(log.weatherLabel || '').slice(0, 40),
+          mood: String(log.mood || '').slice(0, 24),
+          notes: String(log.notes || '').slice(0, 300),
+        },
+        { merge: true }
+      );
+      written += 1;
+    }
+
+    if (written > 0) {
+      await batch.commit();
+    }
+    return res.json({ uid: decoded.uid, written, syncedAt: now });
+  } catch (err) {
+    return res.status(500).json({
+      error: 'SYNC_WRITE_FAILED',
+      message: err instanceof Error ? err.message : '云端同步写入失败',
     });
   }
 });

@@ -52,6 +52,31 @@
     </view>
   </view>
 
+  <view class="card">
+    <view class="row-between" style="margin-bottom: 14rpx;">
+      <text style="font-size: 30rpx; font-weight: 600;">云端同步与区域节点</text>
+      <text class="badge-sage">{{nodeLatency}}</text>
+    </view>
+    <view class="muted" style="margin-bottom: 8rpx;">当前节点：{{activeNode}}</view>
+    <view class="muted" style="margin-bottom: 16rpx;">账号状态：{{cloudStatus}}</view>
+
+    <view style="margin-bottom: 16rpx;">
+      <text class="form-label">可选：中国大陆 ICP 备案 HTTPS 节点</text>
+      <input
+        class="form-input"
+        placeholder="https://api.yourdomain.cn"
+        value="{{customNodeInput}}"
+        bindinput="onCustomNodeInput"
+      />
+    </view>
+
+    <view class="row-between">
+      <button class="btn-ghost" style="width: 31%;" bindtap="onSaveCustomNode">保存节点</button>
+      <button class="btn-ghost" style="width: 31%;" bindtap="onProbeNode">节点测速</button>
+      <button class="btn-primary" style="width: 33%;" bindtap="onWeChatSync">微信同步</button>
+    </view>
+  </view>
+
   <view class="card row-between" bindtap="onOpenPrivacy">
     <view>
       <view style="font-size: 28rpx; font-weight: 600;">隐私保护指引与用户协议</view>

@@ -1,4 +1,5 @@
 const { DEMO_WARDROBE, DEMO_LOGS, getOffsetDate } = require('./utils/wardrobe.js');
+const { getConfiguredEndpoints, probeFastestEndpoint } = require('./utils/cloudSync.js');
 
 const STORAGE_KEYS = {
   items: 'sw_items_v1',
@@ -9,12 +10,13 @@ const STORAGE_KEYS = {
 
 App({
   globalData: {
-    // Configure optional China ICP-licensed API URL (e.g. WeChat Cloud Hosting / Tencent Cloud)
-    // as the second entry to automatically fall back across regions.
+    // Dynamically populated on launch: custom China ICP node (if set) -> global Cloud Run node
     apiEndpoints: [
       'https://smartwardrobe-ai.cloud.run',
     ],
     apiBaseUrl: 'https://smartwardrobe-ai.cloud.run',
+    nodeLatencyMs: null,
+    cloudUid: '',
     items: [],
     outfits: [],
     logs: [],
@@ -50,8 +52,16 @@ App({
   },
 
   onLaunch() {
+    this.globalData.apiEndpoints = getConfiguredEndpoints();
+    this.globalData.apiBaseUrl = this.globalData.apiEndpoints[0];
     this.loadState();
-    this.fetchWeather(this.globalData.prefs.city);
+    probeFastestEndpoint((res) => {
+      if (res.ok) {
+        this.globalData.apiBaseUrl = res.endpoint;
+        this.globalData.nodeLatencyMs = res.latencyMs;
+      }
+      this.fetchWeather(this.globalData.prefs.city);
+    });
   },
 
   loadState() {
