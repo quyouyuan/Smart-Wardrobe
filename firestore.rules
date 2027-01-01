@@ -11,8 +11,11 @@ rules_version = '2';
 //     season (string, required, enum: spring|summer|autumn|winter|all)
 //     styleTag (string, required, enum: minimalist|business|casual|street|vintage|sporty)
 //     fabric (string, optional, <=40)
-//     warmth (number, required, 1..5)
-//     wearCount (number, required, 0..10000)
+//     size (string, optional, <=24)
+//     archived (bool, optional)
+//     notes (string, optional, <=300)
+//     warmth (int, required, 1..5)
+//     wearCount (int, required, 0..10000)
 //     price (number, optional, 0..1000000)
 //     silhouette (string, optional, <=40)
 //     imageUrl (string, optional, <=250000)
@@ -86,8 +89,9 @@ service cloud.firestore {
       return data.keys().hasAll(['ownerId', 'name', 'category', 'colorName', 'colorHex', 'season', 'styleTag', 'warmth', 'wearCount'])
         && data.keys().hasOnly([
           'ownerId', 'name', 'category', 'subCategory', 'colorName', 'colorHex',
-          'season', 'styleTag', 'fabric', 'warmth', 'wearCount', 'price',
-          'silhouette', 'imageUrl', 'aiConfidence', 'createdAt', 'updatedAt'
+          'season', 'styleTag', 'fabric', 'size', 'archived', 'notes',
+          'warmth', 'wearCount', 'price', 'silhouette', 'imageUrl',
+          'aiConfidence', 'createdAt', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId.size() <= 128
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
@@ -98,6 +102,9 @@ service cloud.firestore {
         && data.season is string && data.season.matches('^(spring|summer|autumn|winter|all)$')
         && isValidStyle(data.styleTag)
         && (!('fabric' in data) || (data.fabric is string && data.fabric.size() <= 40))
+        && (!('size' in data) || (data.size is string && data.size.size() <= 24))
+        && (!('archived' in data) || data.archived is bool)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
         && data.warmth is int && data.warmth >= 1 && data.warmth <= 5
         && data.wearCount is int && data.wearCount >= 0 && data.wearCount <= 10000
         && (!('price' in data) || (data.price is number && data.price >= 0 && data.price <= 1000000))

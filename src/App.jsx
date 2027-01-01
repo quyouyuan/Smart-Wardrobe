@@ -80,6 +80,8 @@ export default function App() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [searchText, setSearchText] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
+  const [showArchived, setShowArchived] = useState(false);
   const [occasion, setOccasion] = useState('commute');
   const [styleFilter, setStyleFilter] = useState('all');
   const [weather, setWeather] = useState({
@@ -288,6 +290,20 @@ export default function App() {
     }
   };
 
+  const handleUpdateItem = async (itemId, payload) => {
+    const currentUser = await ensureSignedIn();
+    if (!currentUser) return;
+    try {
+      await updateDoc(doc(db, 'wardrobeItems', itemId), {
+        ...payload,
+        updatedAt: new Date().toISOString(),
+      });
+      showToast(`已更新「${payload.name}」`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `wardrobeItems/${itemId}`);
+    }
+  };
+
   const handleDeleteItem = async (item) => {
     if (item.isDemo) {
       showToast('示例单品仅供预览，导入云端后可自由增删');
@@ -385,29 +401,41 @@ export default function App() {
     }
   };
 
+  const archivedCount = useMemo(
+    () => activeItems.filter((item) => Boolean(item.archived)).length,
+    [activeItems]
+  );
+
+  const visibleWardrobeItems = useMemo(
+    () => activeItems.filter((item) => !item.archived),
+    [activeItems]
+  );
+
   const filteredItems = useMemo(() => {
     return activeItems.filter((item) => {
+      const archiveOk = showArchived ? Boolean(item.archived) : !item.archived;
       const catOk = categoryFilter === 'all' || item.category === categoryFilter;
       const q = searchText.trim().toLowerCase();
       const textOk =
         !q ||
         item.name.toLowerCase().includes(q) ||
         item.colorName.toLowerCase().includes(q) ||
-        (item.fabric || '').toLowerCase().includes(q);
-      return catOk && textOk;
+        (item.fabric || '').toLowerCase().includes(q) ||
+        (item.size || '').toLowerCase().includes(q);
+      return archiveOk && catOk && textOk;
     });
-  }, [activeItems, categoryFilter, searchText]);
+  }, [activeItems, showArchived, categoryFilter, searchText]);
 
   const recommendations = useMemo(
     () =>
-      generateRecommendations(activeItems, {
+      generateRecommendations(visibleWardrobeItems, {
         tempC: weather.tempC,
         weatherTag: weather.tag,
         occasion,
         styleFilter,
         styleScores: prefs.styleScores || {},
       }),
-    [activeItems, weather, occasion, styleFilter, prefs.styleScores]
+    [visibleWardrobeItems, weather, occasion, styleFilter, prefs.styleScores]
   );
 
   // Build 14-day calendar window around today
@@ -549,7 +577,7 @@ export default function App() {
               <div>
                 <h1 className="page-title">我的智能衣橱</h1>
                 <p className="page-desc">
-                  共收录 {activeItems.length} 件单品。支持拍照识别颜色与品类标签，按季节与风格高效管理每一件衣物。
+                  共收录 {visibleWardrobeItems.length} 件在用单品{archivedCount > 0 ? `（另有 ${archivedCount} 件已归档）` : ''}。点击任意单品可查看详情、编辑属性或归档收纳。
                 </p>
               </div>
               <button type="button" className="btn-primary" id="btn-add-item" onClick={() => setShowAddModal(true)}>
@@ -564,63 +592,103 @@ export default function App() {
                   <button
                     key={k}
                     type="button"
-                    className={`filter-pill ${categoryFilter === k ? 'active' : ''}`}
-                    onClick={() => setCategoryFilter(k)}
+                    className={`filter-pill ${!showArchived && categoryFilter === k ? 'active' : ''}`}
+                    onClick={() => {
+                      setShowArchived(false);
+                      setCategoryFilter(k);
+                    }}
                   >
                     {label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  id="filter-archived"
+                  className={`filter-pill ${showArchived ? 'active' : ''}`}
+                  onClick={() => setShowArchived((v) => !v)}
+                >
+                  已归档 ({archivedCount})
+                </button>
               </div>
               <input
                 type="search"
                 className="search-input"
-                placeholder="搜索名称、颜色或面料..."
+                placeholder="搜索名称、颜色、面料或尺码..."
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
               />
             </div>
 
-            <div className="garment-grid">
-              {filteredItems.map((item) => (
-                <article key={item.id} className="garment-card">
-                  <div className="garment-stage">
-                    <span className="garment-badge">{SEASON_LABELS[item.season] || '四季'}</span>
-                    <button
-                      type="button"
-                      className="garment-delete"
-                      onClick={() => handleDeleteItem(item)}
-                      aria-label={`删除 ${item.name}`}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                    <GarmentIllustration
-                      silhouette={item.silhouette}
-                      colorHex={item.colorHex}
-                      imageUrl={item.imageUrl}
-                      alt={item.name}
-                    />
-                  </div>
-                  <div className="garment-body">
-                    <div className="garment-title">{item.name}</div>
-                    <div className="garment-meta">
-                      <span className="color-dot" style={{ background: item.colorHex }} />
-                      <span>{item.colorName}</span>
-                      <span>·</span>
-                      <span>{STYLE_LABELS[item.styleTag]}</span>
+            {filteredItems.length === 0 ? (
+              <div className="demo-banner" style={{ justifyContent: 'center', padding: '40px 20px' }}>
+                <span>{showArchived ? '暂无已归档的闲置单品。' : '当前筛选条件下没有匹配的单品。'}</span>
+              </div>
+            ) : (
+              <div className="garment-grid">
+                {filteredItems.map((item) => (
+                  <article
+                    key={item.id}
+                    className={`garment-card ${item.archived ? 'archived' : ''}`}
+                    onClick={() => setEditingItem(item)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setEditingItem(item);
+                      }
+                    }}
+                  >
+                    <div className="garment-stage">
+                      <span className="garment-badge">
+                        {item.archived ? '已归档' : SEASON_LABELS[item.season] || '四季'}
+                      </span>
+                      <button
+                        type="button"
+                        className="garment-delete"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteItem(item);
+                        }}
+                        aria-label={`删除 ${item.name}`}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                      <GarmentIllustration
+                        silhouette={item.silhouette}
+                        colorHex={item.colorHex}
+                        imageUrl={item.imageUrl}
+                        alt={item.name}
+                      />
                     </div>
-                    <div className="garment-meta" style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-                      <span>{item.fabric}</span>
-                      <span>·</span>
-                      <span>保暖 {item.warmth}/5</span>
+                    <div className="garment-body">
+                      <div className="garment-title">{item.name}</div>
+                      <div className="garment-meta">
+                        <span className="color-dot" style={{ background: item.colorHex }} />
+                        <span>{item.colorName}</span>
+                        <span>·</span>
+                        <span>{STYLE_LABELS[item.styleTag]}</span>
+                        {item.size && (
+                          <>
+                            <span>·</span>
+                            <span>{item.size}</span>
+                          </>
+                        )}
+                      </div>
+                      <div className="garment-meta" style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+                        <span>{item.fabric}</span>
+                        <span>·</span>
+                        <span>保暖 {item.warmth}/5</span>
+                      </div>
+                      <div className="garment-footer">
+                        <span>已穿 {item.wearCount || 0} 次</span>
+                        <span>¥{item.price || 0}</span>
+                      </div>
                     </div>
-                    <div className="garment-footer">
-                      <span>已穿 {item.wearCount || 0} 次</span>
-                      <span>¥{item.price || 0}</span>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </section>
         )}
 
@@ -1000,6 +1068,15 @@ export default function App() {
 
       {showAddModal && (
         <AddItemModal onClose={() => setShowAddModal(false)} onSave={handleAddItem} />
+      )}
+
+      {editingItem && (
+        <AddItemModal
+          initialItem={editingItem}
+          onClose={() => setEditingItem(null)}
+          onSave={(payload) => handleUpdateItem(editingItem.id, payload)}
+          onDelete={handleDeleteItem}
+        />
       )}
 
       {toast && (

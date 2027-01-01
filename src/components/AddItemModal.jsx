@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Upload, Sparkles, X, Check } from 'lucide-react';
+import { Upload, Sparkles, X, Check, Archive, ArchiveRestore, Trash2 } from 'lucide-react';
 import {
   CATEGORY_LABELS,
   SEASON_LABELS,
@@ -24,26 +24,55 @@ const SILHOUETTES = [
   { key: 'tote', label: '托特包' },
 ];
 
-export function AddItemModal({ onClose, onSave }) {
+export function AddItemModal({ onClose, onSave, initialItem = null, onDelete = null }) {
+  const isEditing = Boolean(initialItem);
   const fileRef = useRef(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [aiDone, setAiDone] = useState(false);
-  const [form, setForm] = useState({
-    name: '燕麦色羊绒针织开衫',
-    category: 'top',
-    subCategory: '针织衫',
-    colorName: '燕麦米',
-    colorHex: '#D8CFC2',
-    season: 'autumn',
-    styleTag: 'minimalist',
-    fabric: '精纺山羊绒',
-    warmth: 3,
-    price: 980,
-    silhouette: 'sweater',
-    imageUrl: '',
-    aiConfidence: 0.96,
-  });
+  const [form, setForm] = useState(
+    initialItem
+      ? {
+          name: initialItem.name || '',
+          category: initialItem.category || 'top',
+          subCategory: initialItem.subCategory || '',
+          colorName: initialItem.colorName || '燕麦米',
+          colorHex: initialItem.colorHex || '#D8CFC2',
+          season: initialItem.season || 'autumn',
+          styleTag: initialItem.styleTag || 'minimalist',
+          fabric: initialItem.fabric || '',
+          size: initialItem.size || '',
+          warmth: Number(initialItem.warmth || 3),
+          wearCount: Number(initialItem.wearCount || 0),
+          price: Number(initialItem.price || 0),
+          archived: Boolean(initialItem.archived),
+          notes: initialItem.notes || '',
+          silhouette: initialItem.silhouette || 'sweater',
+          imageUrl: initialItem.imageUrl || '',
+          aiConfidence: Number(initialItem.aiConfidence ?? 0.96),
+        }
+      : {
+          name: '燕麦色羊绒针织开衫',
+          category: 'top',
+          subCategory: '针织衫',
+          colorName: '燕麦米',
+          colorHex: '#D8CFC2',
+          season: 'autumn',
+          styleTag: 'minimalist',
+          fabric: '精纺山羊绒',
+          size: 'M',
+          warmth: 3,
+          wearCount: 0,
+          price: 980,
+          archived: false,
+          notes: '',
+          silhouette: 'sweater',
+          imageUrl: '',
+          aiConfidence: 0.96,
+        }
+  );
+
+  const cpw = form.wearCount > 0 ? Math.round((Number(form.price) || 0) / form.wearCount) : Number(form.price) || 0;
 
   const handleFile = async (e) => {
     const file = e.target.files?.[0];
@@ -52,7 +81,15 @@ export function AddItemModal({ onClose, onSave }) {
     setAiDone(false);
     try {
       const detected = await analyzeGarmentImage(file);
-      setForm((prev) => ({ ...prev, ...detected }));
+      setForm((prev) => ({
+        ...prev,
+        ...detected,
+        // Preserve user edits for wearCount/size/notes/archived when replacing photo on an existing item
+        wearCount: isEditing ? prev.wearCount : 0,
+        size: isEditing ? prev.size : prev.size,
+        archived: isEditing ? prev.archived : false,
+        notes: isEditing ? prev.notes : prev.notes,
+      }));
       setAiDone(true);
     } finally {
       setAnalyzing(false);
@@ -69,9 +106,12 @@ export function AddItemModal({ onClose, onSave }) {
         name: form.name.trim().slice(0, 80),
         subCategory: (form.subCategory || CATEGORY_LABELS[form.category]).slice(0, 40),
         fabric: (form.fabric || '混纺面料').slice(0, 40),
-        warmth: Math.min(5, Math.max(1, Number(form.warmth) || 2)),
+        size: (form.size || '').trim().slice(0, 24),
+        notes: (form.notes || '').trim().slice(0, 300),
+        warmth: Math.min(5, Math.max(1, Math.round(Number(form.warmth) || 2))),
+        wearCount: Math.min(10000, Math.max(0, Math.round(Number(form.wearCount) || 0))),
         price: Math.max(0, Number(form.price) || 0),
-        wearCount: 0,
+        archived: Boolean(form.archived),
       });
       onClose();
     } finally {
@@ -81,15 +121,27 @@ export function AddItemModal({ onClose, onSave }) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="add-item-title">
+      <div
+        className="modal-card"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-item-title"
+      >
         <div className="modal-header">
           <div>
-            <h2 className="modal-title" id="add-item-title">AI 智能识别录入</h2>
+            <h2 className="modal-title" id="add-item-title">
+              {isEditing ? '单品详情与编辑' : 'AI 智能识别录入'}
+            </h2>
             <p style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 2 }}>
-              上传衣物照片自动提取主色、品类、风格与保暖系数，也可直接编辑入库。
+              {isEditing
+                ? initialItem.isDemo
+                  ? '当前为精选示例单品，保存修改前请先将示例导入你的云端衣橱。'
+                  : `单次穿着成本 ¥${cpw} · 可随时更新属性、校正穿着次数或归档闲置衣物。`
+                : '上传衣物照片自动提取主色、品类、风格与保暖系数，也可直接编辑入库。'}
             </p>
           </div>
-          <button className="btn-ghost" onClick={onClose} aria-label="关闭">
+          <button type="button" className="btn-ghost" onClick={onClose} aria-label="关闭">
             <X size={16} />
           </button>
         </div>
@@ -110,7 +162,19 @@ export function AddItemModal({ onClose, onSave }) {
             </div>
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20, flexWrap: 'wrap' }}>
-              <div style={{ width: 92, height: 100, background: 'var(--surface)', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 6, border: '1px solid var(--border)' }}>
+              <div
+                style={{
+                  width: 92,
+                  height: 100,
+                  background: 'var(--surface)',
+                  borderRadius: 12,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: 6,
+                  border: '1px solid var(--border)',
+                }}
+              >
                 <GarmentIllustration
                   silhouette={form.silhouette}
                   colorHex={form.colorHex}
@@ -121,10 +185,14 @@ export function AddItemModal({ onClose, onSave }) {
               <div style={{ textAlign: 'left', maxWidth: 340 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 14 }}>
                   {aiDone ? <Check size={16} color="var(--sage)" /> : <Upload size={16} color="var(--accent)" />}
-                  {aiDone ? `识别完成 · 置信度 ${Math.round(form.aiConfidence * 100)}%` : '点击上传衣物照片'}
+                  {aiDone
+                    ? `识别完成 · 置信度 ${Math.round(form.aiConfidence * 100)}%`
+                    : isEditing
+                      ? '点击更换衣物照片'
+                      : '点击上传衣物照片'}
                 </div>
                 <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 4 }}>
-                  支持 JPG / PNG / WebP，本地智能裁剪并提取色彩标签，点击可重新更换图片。
+                  支持 JPG / PNG / WebP，本地智能裁剪并提取色彩标签。
                 </p>
               </div>
             </div>
@@ -156,7 +224,9 @@ export function AddItemModal({ onClose, onSave }) {
                 {Object.entries(CATEGORY_LABELS)
                   .filter(([k]) => k !== 'all')
                   .map(([k, v]) => (
-                    <option key={k} value={k}>{v}</option>
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
                   ))}
               </select>
             </div>
@@ -170,7 +240,9 @@ export function AddItemModal({ onClose, onSave }) {
                 onChange={(e) => setForm({ ...form, silhouette: e.target.value })}
               >
                 {SILHOUETTES.map((s) => (
-                  <option key={s.key} value={s.key}>{s.label}</option>
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                  </option>
                 ))}
               </select>
             </div>
@@ -184,7 +256,9 @@ export function AddItemModal({ onClose, onSave }) {
                 onChange={(e) => setForm({ ...form, season: e.target.value })}
               >
                 {Object.entries(SEASON_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>{v}</option>
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
                 ))}
               </select>
             </div>
@@ -198,7 +272,9 @@ export function AddItemModal({ onClose, onSave }) {
                 onChange={(e) => setForm({ ...form, styleTag: e.target.value })}
               >
                 {Object.entries(STYLE_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>{v}</option>
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
                 ))}
               </select>
             </div>
@@ -215,6 +291,18 @@ export function AddItemModal({ onClose, onSave }) {
             </div>
 
             <div className="form-field">
+              <label htmlFor="item-size">尺码规格</label>
+              <input
+                id="item-size"
+                className="form-input"
+                placeholder="例如：S / M / L / EU 40"
+                value={form.size}
+                maxLength={24}
+                onChange={(e) => setForm({ ...form, size: e.target.value })}
+              />
+            </div>
+
+            <div className="form-field">
               <label htmlFor="item-price">参考价格 (¥)</label>
               <input
                 id="item-price"
@@ -224,6 +312,19 @@ export function AddItemModal({ onClose, onSave }) {
                 className="form-input"
                 value={form.price}
                 onChange={(e) => setForm({ ...form, price: e.target.value })}
+              />
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="item-wear">已穿次数校正</label>
+              <input
+                id="item-wear"
+                type="number"
+                min="0"
+                max="10000"
+                className="form-input"
+                value={form.wearCount}
+                onChange={(e) => setForm({ ...form, wearCount: e.target.value })}
               />
             </div>
 
@@ -254,14 +355,69 @@ export function AddItemModal({ onClose, onSave }) {
                 onChange={(e) => setForm({ ...form, warmth: Number(e.target.value) })}
               />
             </div>
+
+            <div className="form-field full">
+              <label htmlFor="item-notes">护理 / 搭配备注</label>
+              <textarea
+                id="item-notes"
+                rows={2}
+                maxLength={300}
+                className="form-textarea"
+                placeholder="例如：需干洗、肩线略宽适合叠穿高领..."
+                value={form.notes}
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              />
+            </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 22 }}>
-            <button type="button" className="btn-ghost" onClick={onClose}>取消</button>
-            <button type="submit" className="btn-primary" disabled={saving}>
-              <Sparkles size={15} />
-              {saving ? '保存中...' : '加入我的衣橱'}
-            </button>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 10,
+              marginTop: 22,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', gap: 8 }}>
+              {isEditing && (
+                <>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => setForm((prev) => ({ ...prev, archived: !prev.archived }))}
+                  >
+                    {form.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                    {form.archived ? '恢复到衣橱' : '归档 / 换季收纳'}
+                  </button>
+                  {onDelete && !initialItem.isDemo && (
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      style={{ color: 'var(--danger)' }}
+                      onClick={async () => {
+                        await onDelete(initialItem);
+                        onClose();
+                      }}
+                    >
+                      <Trash2 size={14} />
+                      删除
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button type="button" className="btn-ghost" onClick={onClose}>
+                取消
+              </button>
+              <button type="submit" className="btn-primary" disabled={saving || initialItem?.isDemo}>
+                <Sparkles size={15} />
+                {saving ? '保存中...' : isEditing ? '保存修改' : '加入我的衣橱'}
+              </button>
+            </div>
           </div>
         </form>
       </div>
