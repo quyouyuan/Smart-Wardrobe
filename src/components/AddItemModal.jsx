@@ -30,6 +30,7 @@ export function AddItemModal({ onClose, onSave, initialItem = null, onDelete = n
   const [analyzing, setAnalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [aiDone, setAiDone] = useState(false);
+  const [aiSource, setAiSource] = useState('local');
   const [form, setForm] = useState(
     initialItem
       ? {
@@ -79,12 +80,31 @@ export function AddItemModal({ onClose, onSave, initialItem = null, onDelete = n
     if (!file) return;
     setAnalyzing(true);
     setAiDone(false);
+    setAiSource('local');
     try {
       const detected = await analyzeGarmentImage(file);
+      let merged = { ...detected };
+      if (detected.imageUrl) {
+        try {
+          const resp = await fetch('/api/ai/recognize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ imageDataUrl: detected.imageUrl, filename: file.name }),
+          });
+          if (resp.ok) {
+            const payload = await resp.json();
+            if (payload?.source === 'dashscope' && payload?.result) {
+              merged = { ...merged, ...payload.result, imageUrl: detected.imageUrl };
+              setAiSource('dashscope');
+            }
+          }
+        } catch {
+          // Fall back silently to local analysis
+        }
+      }
       setForm((prev) => ({
         ...prev,
-        ...detected,
-        // Preserve user edits for wearCount/size/notes/archived when replacing photo on an existing item
+        ...merged,
         wearCount: isEditing ? prev.wearCount : 0,
         size: isEditing ? prev.size : prev.size,
         archived: isEditing ? prev.archived : false,
@@ -186,7 +206,7 @@ export function AddItemModal({ onClose, onSave, initialItem = null, onDelete = n
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 14 }}>
                   {aiDone ? <Check size={16} color="var(--sage)" /> : <Upload size={16} color="var(--accent)" />}
                   {aiDone
-                    ? `识别完成 · 置信度 ${Math.round(form.aiConfidence * 100)}%`
+                    ? `${aiSource === 'dashscope' ? '阿里云百炼 AI 识别完成' : '智能识别完成'} · 置信度 ${Math.round(form.aiConfidence * 100)}%`
                     : isEditing
                       ? '点击更换衣物照片'
                       : '点击上传衣物照片'}
