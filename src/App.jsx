@@ -47,6 +47,7 @@ import { GarmentIllustration } from './components/GarmentIllustration.jsx';
 import { AddItemModal } from './components/AddItemModal.jsx';
 import { TryOnStudio } from './components/TryOnStudio.jsx';
 import { ProfileCard } from './components/ProfileCard.jsx';
+import { CalendarView } from './components/CalendarView.jsx';
 
 const TABS = [
   { id: 'wardrobe', label: '智能衣橱', icon: Shirt },
@@ -860,121 +861,28 @@ export default function App() {
               <div>
                 <h1 className="page-title">穿搭日程与每日 OOTD</h1>
                 <p className="page-desc">
-                  规划未来穿搭、记录每日穿着与心情，自动累计每件衣物的穿着频次。
+                  支持完整月视图与一周预览，规划未来穿搭、编辑或删除历史 OOTD 记录，自动累计穿着频次。
                 </p>
               </div>
             </div>
 
-            <div className="calendar-layout">
-              <div>
-                <div className="calendar-grid">
-                  {calendarDays.map((day) => (
-                    <button
-                      key={day.dateStr}
-                      type="button"
-                      className={`cal-cell ${selectedDate === day.dateStr ? 'selected' : ''} ${day.logs.length ? 'has-log' : ''}`}
-                      onClick={() => setSelectedDate(day.dateStr)}
-                    >
-                      <span className="cal-date-num">
-                        {day.dayNum} <span style={{ fontWeight: 400, color: 'var(--ink-muted)' }}>周{day.weekday}</span>
-                      </span>
-                      {day.logs[0] && (
-                        <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 500, lineHeight: 1.2 }}>
-                          {day.logs[0].outfitTitle.slice(0, 7)}
-                        </span>
-                      )}
-                      <div className="cal-dot-row">
-                        {day.logs.map((l) => (
-                          <span key={l.id} style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--sage)' }} />
-                        ))}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-
-                {cloudOutfits.length > 0 && (
-                  <div className="insight-card" style={{ marginTop: 20 }}>
-                    <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12 }}>我的收藏搭配 ({cloudOutfits.length})</h3>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      {cloudOutfits.map((o) => (
-                        <div key={o.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: 'var(--bg)', borderRadius: 12 }}>
-                          <div>
-                            <div style={{ fontWeight: 600, fontSize: 14 }}>{o.title}</div>
-                            <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
-                              {OCCASION_LABELS[o.occasion] || o.occasion} · {STYLE_LABELS[o.styleTag] || o.styleTag} · 匹配 {o.score}%
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            className="btn-ghost"
-                            onClick={() => handleLogOutfit({ date: selectedDate, title: o.title, itemIds: o.itemIds })}
-                          >
-                            安排到 {selectedDate.slice(5)}
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <aside className="log-panel">
-                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 600, marginBottom: 6 }}>
-                  {selectedDate} 穿搭记录
-                </h3>
-                <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginBottom: 16 }}>
-                  {selectedDayLogs.length ? `已有 ${selectedDayLogs.length} 条记录` : '这一天还没有穿搭记录，可立即添加。'}
-                </p>
-
-                {selectedDayLogs.map((log) => (
-                  <div key={log.id} style={{ background: 'var(--bg)', borderRadius: 14, padding: 14, marginBottom: 14 }}>
-                    <div style={{ fontWeight: 600, fontSize: 14.5 }}>{log.outfitTitle}</div>
-                    <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>
-                      {log.weatherLabel} · 心情：{log.mood || '轻松自在'}
-                    </div>
-                    {log.notes && <p style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 6 }}>{log.notes}</p>}
-                  </div>
-                ))}
-
-                <div className="form-field" style={{ marginTop: 14 }}>
-                  <label htmlFor="log-mood">今日心情</label>
-                  <select id="log-mood" className="form-select" value={logMood} onChange={(e) => setLogMood(e.target.value)}>
-                    <option value="从容自信">从容自信</option>
-                    <option value="清爽利落">清爽利落</option>
-                    <option value="温柔优雅">温柔优雅</option>
-                    <option value="松弛舒适">松弛舒适</option>
-                  </select>
-                </div>
-
-                <div className="form-field" style={{ marginTop: 12 }}>
-                  <label htmlFor="log-note">穿搭备注</label>
-                  <textarea
-                    id="log-note"
-                    rows={3}
-                    maxLength={300}
-                    className="form-textarea"
-                    placeholder="记下今天这套搭配的舒适度或场合反馈..."
-                    value={logNote}
-                    onChange={(e) => setLogNote(e.target.value)}
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  className="btn-primary"
-                  style={{ width: '100%', marginTop: 14 }}
-                  onClick={() =>
-                    handleLogOutfit({
-                      date: selectedDate,
-                      title: `${weather.cityName}${STYLE_LABELS[prefs.preferredStyles?.[0] || 'minimalist']}穿搭`,
-                      itemIds: Object.values(tryOnSlots).filter(Boolean),
-                    })
-                  }
-                >
-                  保存当前试穿为当日 OOTD
-                </button>
-              </aside>
-            </div>
+            <CalendarView
+              logs={activeLogs}
+              items={activeItems}
+              cloudOutfits={cloudOutfits}
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+              logMood={logMood}
+              onLogMoodChange={setLogMood}
+              logNote={logNote}
+              onLogNoteChange={setLogNote}
+              weather={weather}
+              prefs={prefs}
+              tryOnSlots={tryOnSlots}
+              onLogOutfit={handleLogOutfit}
+              onUpdateLog={handleUpdateLog}
+              onDeleteLog={handleDeleteLog}
+            />
           </section>
         )}
 
