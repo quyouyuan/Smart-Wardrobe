@@ -15,15 +15,16 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
   const [portraitUrl, setPortraitUrl] = useState('');
   const [lookTitle, setLookTitle] = useState('今日虚拟试穿造型');
   const [aiStatus, setAiStatus] = useState({
-    defaultProvider: 'alibaba',
+    defaultProvider: 'google',
     configured: false,
     providers: [
+      { id: 'google', label: 'Google Gemini · 多模态识别与试穿', configured: false },
       { id: 'alibaba', label: '阿里云百炼 · 通义 AI 试衣 (aitryon)', configured: false },
       { id: 'volcengine', label: '火山引擎 · 豆包视觉与 AI 试衣', configured: false },
       { id: 'tencent', label: '腾讯云 · 混元视觉与 AI 试衣', configured: false },
     ],
   });
-  const [selectedProvider, setSelectedProvider] = useState('alibaba');
+  const [selectedProvider, setSelectedProvider] = useState('google');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiStageText, setAiStageText] = useState('');
   const [aiResultUrl, setAiResultUrl] = useState('');
@@ -49,7 +50,7 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
 
   const currentProviderInfo =
     (aiStatus.providers || []).find((p) => p.id === selectedProvider) ||
-    { id: selectedProvider, label: '阿里云百炼 · 通义 AI 试衣 (aitryon)', configured: false };
+    { id: selectedProvider, label: 'Google Gemini · 多模态识别与试穿', configured: false };
 
   const selectedItems = SLOT_CONFIG.map((slot) => ({
     ...slot,
@@ -119,6 +120,15 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
         setAiLoading(false);
         setAiStageText('');
         setAiError(data.message || data.error || 'AI 试衣任务提交失败');
+        return;
+      }
+
+      // If provider returns synchronous result (e.g. Google Gemini), display immediately
+      if (data.status === 'SUCCEEDED' && data.imageUrl) {
+        setAiResultUrl(data.imageUrl);
+        setPreviewMode('ai');
+        setAiLoading(false);
+        setAiStageText('');
         return;
       }
 
@@ -204,7 +214,13 @@ export function TryOnStudio({ items, selectedIds, onSelectSlot, onRandomize, onS
                 setAiError('');
               }}
             >
-              {p.id === 'alibaba' ? '阿里云百炼 (默认)' : p.id === 'volcengine' ? '火山引擎' : '腾讯云'}
+              {p.id === 'google'
+                ? 'Google Gemini (默认)'
+                : p.id === 'alibaba'
+                  ? '阿里云百炼'
+                  : p.id === 'volcengine'
+                    ? '火山引擎'
+                    : '腾讯云'}
               {p.configured ? ' ✓' : ''}
             </button>
           ))}

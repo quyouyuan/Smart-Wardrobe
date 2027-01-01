@@ -206,7 +206,7 @@ export function AddItemModal({ onClose, onSave, initialItem = null, onDelete = n
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 14 }}>
                   {aiDone ? <Check size={16} color="var(--sage)" /> : <Upload size={16} color="var(--accent)" />}
                   {aiDone
-                    ? `${aiSource === 'dashscope' ? '阿里云百炼 AI 识别完成' : '智能识别完成'} · 置信度 ${Math.round(form.aiConfidence * 100)}%`
+                    ? `${aiSource === 'google' ? 'Google Gemini AI 识别完成' : aiSource === 'alibaba' ? '阿里云百炼 AI 识别完成' : aiSource === 'local' ? '智能识别完成' : `${aiSource} AI 识别完成`} · 置信度 ${Math.round(form.aiConfidence * 100)}%`
                     : isEditing
                       ? '点击更换衣物照片'
                       : '点击上传衣物照片'}

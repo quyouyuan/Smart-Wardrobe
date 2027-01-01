@@ -19,11 +19,12 @@ Page({
     totalWarmth: 8,
     posterPath: '',
     aiProviders: [
-      { id: 'alibaba', label: '阿里云百炼 (默认)' },
+      { id: 'google', label: 'Google Gemini (默认)' },
+      { id: 'alibaba', label: '阿里云百炼' },
       { id: 'volcengine', label: '火山引擎' },
       { id: 'tencent', label: '腾讯云' },
     ],
-    selectedProvider: 'alibaba',
+    selectedProvider: 'google',
   },
 
   onShow() {
