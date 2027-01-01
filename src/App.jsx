@@ -57,6 +57,8 @@ import { AddItemModal } from './components/AddItemModal.jsx';
 import { TryOnStudio } from './components/TryOnStudio.jsx';
 import { ProfileCard } from './components/ProfileCard.jsx';
 import { CalendarView } from './components/CalendarView.jsx';
+import { AccountComplianceCard } from './components/AccountComplianceCard.jsx';
+import { LegalModal } from './components/LegalModal.jsx';
 
 const TABS = [
   { id: 'wardrobe', icon: Shirt },
@@ -71,6 +73,7 @@ export default function App() {
   const [locale, setLocale] = useState('zh-CN');
   const [currency, setCurrency] = useState('CNY');
   const [tempUnit, setTempUnit] = useState('C');
+  const [legalModal, setLegalModal] = useState(null); // null | 'privacy' | 'terms'
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [authNotice, setAuthNotice] = useState('');
@@ -477,6 +480,55 @@ export default function App() {
       showToast('已保存个人身型与风格档案，推荐权重已同步更新');
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `userPreferences/${currentUser.uid}`);
+    }
+  };
+
+  const trackEvent = (event, detail = '') => {
+    fetch('/api/telemetry/event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event, detail }),
+    }).catch(() => {});
+  };
+
+  const handleExportData = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      account: user ? { uid: user.uid, displayName: user.displayName || null } : { mode: 'demo' },
+      wardrobeItems: activeItems,
+      outfits: cloudOutfits,
+      outfitLogs: activeLogs,
+      userPreferences: prefs,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `smart-wardrobe-export-${getOffsetDate(0)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    trackEvent('data_export', user ? 'cloud' : 'demo');
+    showToast('个人衣橱数据已导出为 JSON 文件');
+  };
+
+  const handleEraseData = async () => {
+    const currentUser = await ensureSignedIn();
+    if (!currentUser) return;
+    try {
+      for (const item of cloudItems) {
+        await deleteDoc(doc(db, 'wardrobeItems', item.id));
+      }
+      for (const outfit of cloudOutfits) {
+        await deleteDoc(doc(db, 'outfits', outfit.id));
+      }
+      for (const log of cloudLogs) {
+        await deleteDoc(doc(db, 'outfitLogs', log.id));
+      }
+      await deleteDoc(doc(db, 'userPreferences', currentUser.uid));
+      trackEvent('data_erase', 'completed');
+      showToast('已彻底清除你在云端保存的全部衣橱与个人档案数据');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `userPreferences/${currentUser.uid}`);
     }
   };
 
@@ -1099,9 +1151,45 @@ export default function App() {
                 </ul>
               </div>
             </div>
+
+            <AccountComplianceCard
+              user={user}
+              currency={currency}
+              itemCount={activeItems.length}
+              onExportData={handleExportData}
+              onEraseData={handleEraseData}
+              onOpenLegal={setLegalModal}
+            />
           </section>
         )}
       </main>
+
+      <footer
+        style={{
+          borderTop: '1px solid var(--border)',
+          padding: '18px 28px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+          fontSize: 12.5,
+          color: 'var(--ink-muted)',
+        }}
+      >
+        <span>© 2027 Smart Wardrobe · AI 智能衣橱与穿搭工作室</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <button type="button" onClick={() => setLegalModal('privacy')} style={{ color: 'var(--ink-secondary)' }}>
+            隐私政策
+          </button>
+          <button type="button" onClick={() => setLegalModal('terms')} style={{ color: 'var(--ink-secondary)' }}>
+            服务条款
+          </button>
+          <button type="button" onClick={handleExportData} style={{ color: 'var(--ink-secondary)' }}>
+            导出数据
+          </button>
+        </div>
+      </footer>
 
       {showAddModal && (
         <AddItemModal onClose={() => setShowAddModal(false)} onSave={handleAddItem} />
@@ -1115,6 +1203,8 @@ export default function App() {
           onDelete={handleDeleteItem}
         />
       )}
+
+      {legalModal && <LegalModal mode={legalModal} onClose={() => setLegalModal(null)} />}
 
       {toast && (
         <div className="toast" role="status">

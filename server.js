@@ -99,9 +99,130 @@ app.get('/api/media/:token', (req, res) => {
   return res.send(entry.buffer);
 });
 
-// Health check for Cloud Run
+// Lightweight runtime observability metrics (structured JSON logs ingested by Cloud Logging)
+const startedAt = Date.now();
+const metrics = {
+  requestsTotal: 0,
+  apiErrors: 0,
+  events: {},
+};
+
+const ALLOWED_EVENTS = new Set([
+  'page_view',
+  'garment_add',
+  'garment_edit',
+  'recommend_like',
+  'tryon_generate',
+  'ootd_log',
+  'data_export',
+  'data_erase',
+  'client_error',
+]);
+
+app.use((req, res, next) => {
+  metrics.requestsTotal += 1;
+  const t0 = Date.now();
+  res.on('finish', () => {
+    if (res.statusCode >= 500) {
+      metrics.apiErrors += 1;
+    }
+    if (req.path.startsWith('/api/') && req.path !== '/api/health') {
+      console.log(
+        JSON.stringify({
+          severity: res.statusCode >= 500 ? 'ERROR' : 'INFO',
+          type: 'http_request',
+          method: req.method,
+          path: req.path,
+          status: res.statusCode,
+          latencyMs: Date.now() - t0,
+        })
+      );
+    }
+  });
+  next();
+});
+
+// Commercial membership plans & quotas catalog
+const MEMBERSHIP_PLANS = [
+  {
+    id: 'free',
+    name: 'Free 基础版',
+    nameEn: 'Free',
+    priceCny: 0,
+    priceUsd: 0,
+    billingCycle: 'forever',
+    limits: {
+      wardrobeItems: 50,
+      monthlyAiRecognize: 30,
+      monthlyAiTryOn: 5,
+    },
+    features: [
+      '最多管理 50 件衣橱单品',
+      '每日实时天气与身型偏好穿搭推荐',
+      '每月 30 次 AI 衣物识别与 5 次虚拟试穿体验',
+      '穿搭日历月视图、单品图卡与基础成本洞察',
+    ],
+  },
+  {
+    id: 'pro',
+    name: 'Pro 专业造型版',
+    nameEn: 'Pro Atelier',
+    priceCny: 29,
+    priceUsd: 4.99,
+    billingCycle: 'monthly',
+    limits: {
+      wardrobeItems: -1,
+      monthlyAiRecognize: 500,
+      monthlyAiTryOn: 80,
+    },
+    features: [
+      '无限衣橱单品容量与换季归档',
+      '优先调用高清 AI 虚拟试穿引擎（阿里云百炼 / 火山 / 腾讯）',
+      '多城市商旅打包与换季衣橱财务分析',
+      '全端数据云同步与优先客服支持',
+    ],
+    paymentChannels: ['Stripe', 'WeChat Pay'],
+  },
+];
+
+app.get('/api/plans', (_req, res) => {
+  res.json({
+    defaultPlan: 'free',
+    billingActive: Boolean(process.env.STRIPE_SECRET_KEY || process.env.WECHAT_PAY_MCHID),
+    plans: MEMBERSHIP_PLANS,
+  });
+});
+
+app.post('/api/telemetry/event', (req, res) => {
+  const name = String(req.body?.event || '').trim();
+  if (!ALLOWED_EVENTS.has(name)) {
+    return res.status(400).json({ error: 'INVALID_EVENT' });
+  }
+  const detail = String(req.body?.detail || '').slice(0, 160);
+  metrics.events[name] = (metrics.events[name] || 0) + 1;
+  console.log(
+    JSON.stringify({
+      severity: name === 'client_error' ? 'WARNING' : 'INFO',
+      type: 'product_telemetry',
+      event: name,
+      detail,
+      timestamp: new Date().toISOString(),
+    })
+  );
+  return res.status(204).end();
+});
+
+// Health check & runtime observability summary
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'smart-wardrobe', timestamp: new Date().toISOString() });
+  res.json({
+    status: 'ok',
+    service: 'smart-wardrobe',
+    uptimeSec: Math.round((Date.now() - startedAt) / 1000),
+    requestsTotal: metrics.requestsTotal,
+    apiErrors: metrics.apiErrors,
+    events: metrics.events,
+    timestamp: new Date().toISOString(),
+  });
 });
 
 // Provider readiness check (never exposes secret values)
