@@ -1466,6 +1466,18 @@ button {
   align-items: center;
   gap: 6px;
   box-shadow: inset 0 1px 0 rgba(255, 240, 214, 0.15);
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.closet-drawer:hover {
+  transform: translateY(2px);
+  border-color: rgba(243, 223, 184, 0.45);
+}
+
+.closet-drawer.is-pulled {
+  transform: translateY(4px);
+  border-color: rgba(243, 211, 149, 0.72);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 240, 214, 0.28);
 }
 
 .closet-drawer-pull {
@@ -1477,9 +1489,197 @@ button {
 }
 
 .closet-drawer-tag {
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  color: rgba(243, 223, 184, 0.72);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(243, 223, 184, 0.84);
+  display: inline-flex;
+  align-items: center;
+}
+
+.closet-drawer-tray {
+  margin-top: 10px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #f3ede4 0%, #eae2d6 100%);
+  border: 1px solid rgba(201, 162, 94, 0.4);
+  padding: 14px 16px;
+  box-shadow: inset 0 8px 18px rgba(56, 39, 24, 0.12);
+}
+
+.closet-drawer-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Closet Theme Picker */
+.closet-theme-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 240, 218, 0.18);
+}
+
+.closet-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: rgba(248, 240, 228, 0.82);
+  transition: all 0.2s ease;
+}
+
+.closet-theme-btn.active {
+  background: rgba(255, 248, 236, 0.22);
+  color: #fff;
+  font-weight: 600;
+}
+
+.closet-theme-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+/* Light Natural Oak Finish */
+.closet-theme--oak {
+  background: linear-gradient(180deg, #b89167 0%, #9b744d 100%);
+  border-color: #84603e;
+}
+.closet-theme--oak .closet-viewport {
+  background: #876340;
+}
+.closet-theme--oak .closet-door {
+  background: linear-gradient(180deg, #c69f74 0%, #ab8359 100%);
+  border-color: #88633f;
+}
+.closet-theme--oak .closet-drawer {
+  background: linear-gradient(180deg, #c19b70 0%, #a57d54 100%);
+}
+.closet-theme--oak .closet-brass-plaque {
+  color: #fff7e6;
+  background: rgba(64, 42, 22, 0.3);
+}
+
+/* French Alabaster Cream Finish */
+.closet-theme--cream {
+  background: linear-gradient(180deg, #e7dfd3 0%, #d8cec0 100%);
+  border-color: #c7bba9;
+  box-shadow: 0 18px 42px rgba(48, 38, 28, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.closet-theme--cream .closet-viewport {
+  background: #cdc2b2;
+}
+.closet-theme--cream .closet-brass-plaque {
+  color: #5b442d;
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(164, 128, 76, 0.38);
+}
+.closet-theme--cream .closet-crown-count {
+  color: #5f5347;
+}
+.closet-theme--cream .closet-ctrl-btn {
+  color: #3d332a;
+  background: rgba(255, 255, 255, 0.65);
+  border-color: rgba(114, 92, 68, 0.22);
+}
+.closet-theme--cream .closet-ctrl-btn.active {
+  background: #fff8ea;
+  border-color: #c9a25e;
+  color: #5c401c;
+}
+.closet-theme--cream .closet-theme-picker {
+  background: rgba(255, 255, 255, 0.55);
+  border-color: rgba(114, 92, 68, 0.2);
+}
+.closet-theme--cream .closet-theme-btn {
+  color: #5b5046;
+}
+.closet-theme--cream .closet-theme-btn.active {
+  background: #fff;
+  color: #1a1816;
+  box-shadow: var(--shadow-sm);
+}
+.closet-theme--cream .closet-door {
+  background: linear-gradient(180deg, #f3eee5 0%, #e5dcd0 100%);
+  border-color: #cbbda9;
+}
+.closet-theme--cream .closet-drawer {
+  background: linear-gradient(180deg, #f1ebe1 0%, #e4dbce 100%);
+  border-color: rgba(160, 138, 110, 0.32);
+}
+.closet-theme--cream .closet-drawer-tag {
+  color: #5c4f42;
+}
+
+/* Packing Planner & Styling Sub-tabs */
+.packing-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.packing-item-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  text-align: left;
+  transition: all 0.18s ease;
+}
+
+.packing-item-row:hover {
+  border-color: var(--accent);
+}
+
+.packing-item-row.packed {
+  background: #f2f7f4;
+  border-color: rgba(74, 107, 89, 0.35);
+}
+
+.packing-item-row.packed .packing-item-name {
+  text-decoration: line-through;
+  color: var(--ink-muted);
+}
+
+.packing-item-name {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.packing-item-cat {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.packing-day-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.packing-day-thumbs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
 }
 
 @media (max-width: 960px) {
@@ -1494,7 +1694,7 @@ button {
     overflow-x: auto;
   }
   .context-panel, .tryon-layout, .calendar-layout, .tryon-canvas-grid,
-  .closet-row--upper, .closet-row--lower {
+  .closet-row--upper, .closet-row--lower, .packing-grid {
     grid-template-columns: 1fr;
   }
   .closet-drawers {

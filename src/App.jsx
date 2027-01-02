@@ -56,12 +56,41 @@ import {
 } from './i18n/translations.js';
 import { GarmentIllustration } from './components/GarmentIllustration.jsx';
 import { ClosetView } from './components/ClosetView.jsx';
+import { LookbookPanel } from './components/LookbookPanel.jsx';
+import { PackingPlanner } from './components/PackingPlanner.jsx';
 import { AddItemModal } from './components/AddItemModal.jsx';
 import { TryOnStudio } from './components/TryOnStudio.jsx';
 import { ProfileCard } from './components/ProfileCard.jsx';
 import { CalendarView } from './components/CalendarView.jsx';
 import { AccountComplianceCard } from './components/AccountComplianceCard.jsx';
 import { LegalModal } from './components/LegalModal.jsx';
+
+const DEMO_SAVED_OUTFITS = [
+  {
+    id: 'demo-outfit-1',
+    title: '暖驼静奢通勤 Look',
+    occasion: 'commute',
+    styleTag: 'minimalist',
+    tempC: 16,
+    score: 98,
+    itemIds: ['demo-trench', 'demo-cashmere', 'demo-trousers', 'demo-loafers', 'demo-tote'],
+    notes: '暖驼双排扣风衣配象牙白山羊绒，层次利落且兼顾早晚温差。',
+    createdAt: '2027-01-01T08:00:00.000Z',
+    isDemo: true,
+  },
+  {
+    id: 'demo-outfit-2',
+    title: '醋酸鼠尾草绿轻约会',
+    occasion: 'date',
+    styleTag: 'vintage',
+    tempC: 21,
+    score: 95,
+    itemIds: ['demo-blazer', 'demo-silk-shirt', 'demo-skirt', 'demo-loafers', 'demo-tote'],
+    notes: '深海军蓝西装压住缎面光泽，适合美术馆与晚餐约会。',
+    createdAt: '2026-12-30T10:30:00.000Z',
+    isDemo: true,
+  },
+];
 
 const TABS = [
   { id: 'wardrobe', icon: Shirt },
@@ -73,6 +102,7 @@ const TABS = [
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('wardrobe');
+  const [stylingSubTab, setStylingSubTab] = useState('daily'); // 'daily' | 'saved' | 'packing'
   const [locale, setLocale] = useState('zh-CN');
   const [currency, setCurrency] = useState('CNY');
   const [tempUnit, setTempUnit] = useState('C');
@@ -96,6 +126,7 @@ export default function App() {
   // Cloud-synced collections (empty when signed out; demo showcase shown until user signs in)
   const [cloudItems, setCloudItems] = useState([]);
   const [cloudOutfits, setCloudOutfits] = useState([]);
+  const [demoOutfits, setDemoOutfits] = useState(DEMO_SAVED_OUTFITS);
   const [cloudLogs, setCloudLogs] = useState([]);
   const [prefs, setPrefs] = useState({
     city: 'taipei',
@@ -250,6 +281,7 @@ export default function App() {
 
   const activeItems = user && cloudItems.length > 0 ? cloudItems : DEMO_WARDROBE;
   const activeLogs = user && cloudLogs.length > 0 ? cloudLogs : DEMO_LOGS;
+  const activeOutfits = user ? cloudOutfits : demoOutfits;
 
   // Keep non-empty try-on slots pointing to valid items when switching wardrobes
   useEffect(() => {
@@ -362,26 +394,46 @@ export default function App() {
   };
 
   const handleSaveOutfit = async (outfit) => {
-    const currentUser = await ensureSignedIn();
-    if (!currentUser) return;
+    const newEntry = {
+      title: (outfit.title || '今日搭配方案').slice(0, 80),
+      occasion: outfit.occasion || occasion,
+      weatherTag: weather.tag || 'cloudy',
+      tempC: Number(weather.tempC ?? 20),
+      styleTag: outfit.styleTag || 'minimalist',
+      itemIds: outfit.itemIds || [],
+      score: Number(outfit.score ?? 90),
+      isFavorite: true,
+      liked: 1,
+      notes: (outfit.reason || outfit.notes || '').slice(0, 300),
+      createdAt: new Date().toISOString(),
+    };
+    if (!auth.currentUser) {
+      setDemoOutfits((prev) => [{ id: `local-outfit-${Date.now()}`, ...newEntry }, ...prev]);
+      showToast(`已收藏「${newEntry.title}」至我的搭配收藏（登录后可云端同步）`);
+      return;
+    }
     try {
       await addDoc(collection(db, 'outfits'), {
-        ownerId: currentUser.uid,
-        title: (outfit.title || '今日搭配方案').slice(0, 80),
-        occasion: outfit.occasion || occasion,
-        weatherTag: weather.tag || 'cloudy',
-        tempC: Number(weather.tempC ?? 20),
-        styleTag: outfit.styleTag || 'minimalist',
-        itemIds: outfit.itemIds || [],
-        score: Number(outfit.score ?? 90),
-        isFavorite: true,
-        liked: 1,
-        notes: (outfit.reason || '').slice(0, 300),
-        createdAt: new Date().toISOString(),
+        ownerId: auth.currentUser.uid,
+        ...newEntry,
       });
-      showToast(`已收藏搭配「${outfit.title}」`);
+      showToast(`已收藏搭配「${newEntry.title}」`);
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'outfits');
+    }
+  };
+
+  const handleDeleteOutfit = async (outfit) => {
+    if (!auth.currentUser || outfit.isDemo || String(outfit.id || '').startsWith('local-outfit-')) {
+      setDemoOutfits((prev) => prev.filter((o) => o.id !== outfit.id));
+      showToast(`已移除搭配「${outfit.title}」`);
+      return;
+    }
+    try {
+      await deleteDoc(doc(db, 'outfits', outfit.id));
+      showToast(`已删除云端搭配「${outfit.title}」`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `outfits/${outfit.id}`);
     }
   };
 
@@ -626,8 +678,8 @@ export default function App() {
   }, [activeItems, prefs.styleScores]);
 
   const handleOpenInTryOn = (outfit) => {
-    const next = { outerwear: null, top: null, bottom: null, shoes: null, accessory: null };
-    outfit.items.forEach((item) => {
+    const next = { outerwear: null, top: null, bottom: null, dress: null, shoes: null, accessory: null };
+    (outfit.items || []).forEach((item) => {
       if (next[item.category] !== undefined) next[item.category] = item.id;
     });
     setTryOnSlots(next);
@@ -847,6 +899,7 @@ export default function App() {
             ) : wardrobeView === 'closet' ? (
               <ClosetView
                 items={filteredItems}
+                allItems={activeItems}
                 currency={currency}
                 locale={locale}
                 t={t}
@@ -934,7 +987,7 @@ export default function App() {
           </section>
         )}
 
-        {/* TAB 2: RECOMMENDATIONS */}
+        {/* TAB 2: RECOMMENDATIONS, LOOKBOOK & TRIP PACKING */}
         {activeTab === 'recommend' && (
           <section>
             <div className="page-header">
@@ -942,8 +995,60 @@ export default function App() {
                 <h1 className="page-title">{t.recommend.title}</h1>
                 <p className="page-desc">{t.recommend.desc}</p>
               </div>
+              <div className="view-mode-switch" role="tablist" aria-label="Styling modes">
+                <button
+                  type="button"
+                  id="subtab-daily"
+                  role="tab"
+                  aria-selected={stylingSubTab === 'daily'}
+                  className={`view-mode-btn ${stylingSubTab === 'daily' ? 'active' : ''}`}
+                  onClick={() => setStylingSubTab('daily')}
+                >
+                  {t.lookbook.tabDaily}
+                </button>
+                <button
+                  type="button"
+                  id="subtab-saved"
+                  role="tab"
+                  aria-selected={stylingSubTab === 'saved'}
+                  className={`view-mode-btn ${stylingSubTab === 'saved' ? 'active' : ''}`}
+                  onClick={() => setStylingSubTab('saved')}
+                >
+                  {t.lookbook.tabSaved(activeOutfits.length)}
+                </button>
+                <button
+                  type="button"
+                  id="subtab-packing"
+                  role="tab"
+                  aria-selected={stylingSubTab === 'packing'}
+                  className={`view-mode-btn ${stylingSubTab === 'packing' ? 'active' : ''}`}
+                  onClick={() => setStylingSubTab('packing')}
+                >
+                  {t.lookbook.tabPacking}
+                </button>
+              </div>
             </div>
 
+            {stylingSubTab === 'saved' ? (
+              <LookbookPanel
+                outfits={activeOutfits}
+                items={activeItems}
+                t={t}
+                tempUnit={tempUnit}
+                onTryOn={handleOpenInTryOn}
+                onLogToday={(data) => handleLogOutfit(data)}
+                onDelete={handleDeleteOutfit}
+                onGoTryOnStudio={() => setActiveTab('tryon')}
+              />
+            ) : stylingSubTab === 'packing' ? (
+              <PackingPlanner
+                items={activeItems}
+                t={t}
+                tempUnit={tempUnit}
+                onTryOn={handleOpenInTryOn}
+              />
+            ) : (
+              <>
             <div className="context-panel">
               <div className="weather-hero">
                 <div className="weather-temp">{formatTempNumber(weather.tempC, tempUnit)}°</div>
@@ -1059,6 +1164,8 @@ export default function App() {
                 </article>
               ))}
             </div>
+              </>
+            )}
           </section>
         )}
 

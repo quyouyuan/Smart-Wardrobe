@@ -1,12 +1,17 @@
 import React, { useState } from 'react';
-import { DoorOpen, DoorClosed, Lightbulb, Sparkles, Plus } from 'lucide-react';
+import { DoorOpen, DoorClosed, Lightbulb, Sparkles, Plus, ChevronDown, ChevronUp } from 'lucide-react';
 import { GarmentIllustration } from './GarmentIllustration.jsx';
 import { formatPrice } from '../i18n/translations.js';
+
+const CLOSET_THEMES = [
+  { id: 'walnut', swatch: '#563e2c' },
+  { id: 'oak', swatch: '#b79066' },
+  { id: 'cream', swatch: '#ebe4d8' },
+];
 
 function HangerHook() {
   return (
     <svg viewBox="0 0 120 34" className="closet-hanger-svg" aria-hidden="true">
-      {/* Brass hook wrapping around the hanging rail */}
       <path
         d="M60 12 C60 4, 67 2, 67 7 C67 10, 62 11, 60 14 L60 18"
         fill="none"
@@ -14,7 +19,6 @@ function HangerHook() {
         strokeWidth="3.2"
         strokeLinecap="round"
       />
-      {/* Carved warm walnut shoulder bar */}
       <path
         d="M14 31 Q60 12 106 31"
         fill="none"
@@ -46,6 +50,7 @@ function TrouserClip() {
 
 export function ClosetView({
   items,
+  allItems = [],
   currency = 'CNY',
   locale = 'zh-CN',
   t,
@@ -55,14 +60,37 @@ export function ClosetView({
 }) {
   const [doorsOpen, setDoorsOpen] = useState(true);
   const [lightsOn, setLightsOn] = useState(true);
+  const [theme, setTheme] = useState('walnut'); // 'walnut' | 'oak' | 'cream'
+  const [openDrawer, setOpenDrawer] = useState(null); // null | 'knits' | 'accessories' | 'archived'
 
   const tc = t.closet;
+  const sourceAll = allItems.length > 0 ? allItems : items;
 
   const longGarments = items.filter((i) => i.category === 'outerwear' || i.category === 'dress');
   const topGarments = items.filter((i) => i.category === 'top');
   const bottomGarments = items.filter((i) => i.category === 'bottom');
   const shoeItems = items.filter((i) => i.category === 'shoes');
   const accessoryItems = items.filter((i) => i.category === 'accessory');
+
+  const drawerDefs = [
+    {
+      id: 'knits',
+      label: tc.drawerKnits,
+      items: sourceAll.filter((i) => !i.archived && i.category === 'top'),
+    },
+    {
+      id: 'accessories',
+      label: tc.drawerAccessories,
+      items: sourceAll.filter((i) => !i.archived && (i.category === 'accessory' || i.category === 'shoes')),
+    },
+    {
+      id: 'archived',
+      label: tc.drawerArchived,
+      items: sourceAll.filter((i) => Boolean(i.archived)),
+    },
+  ];
+
+  const activeDrawerObj = drawerDefs.find((d) => d.id === openDrawer) || null;
 
   const renderGarmentPiece = (item, variant = 'hanging') => (
     <div
@@ -123,8 +151,10 @@ export function ClosetView({
   );
 
   return (
-    <div className={`closet-cabinet ${lightsOn ? 'lights-on' : 'lights-off'} ${doorsOpen ? 'is-open' : 'is-closed'}`}>
-      {/* Top Walnut Crown Header */}
+    <div
+      className={`closet-cabinet closet-theme--${theme} ${lightsOn ? 'lights-on' : 'lights-off'} ${doorsOpen ? 'is-open' : 'is-closed'}`}
+    >
+      {/* Top Crown Header */}
       <div className="closet-crown">
         <div className="closet-crown-brand">
           <span className="closet-brass-plaque">{tc.plaque}</span>
@@ -132,6 +162,22 @@ export function ClosetView({
         </div>
 
         <div className="closet-crown-controls">
+          {/* 3 Cabinet Wood Finishes */}
+          <div className="closet-theme-picker" role="group" aria-label="Closet wood finish">
+            {CLOSET_THEMES.map((th) => (
+              <button
+                key={th.id}
+                type="button"
+                id={`btn-closet-theme-${th.id}`}
+                className={`closet-theme-btn ${theme === th.id ? 'active' : ''}`}
+                onClick={() => setTheme(th.id)}
+              >
+                <span className="closet-theme-dot" style={{ background: th.swatch }} />
+                <span>{tc.themes?.[th.id] || th.id}</span>
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
             id="btn-closet-light"
@@ -155,9 +201,7 @@ export function ClosetView({
 
       {/* Main Cabinet Stage with 3D Animated Double Doors */}
       <div className="closet-viewport">
-        {/* Interior Walk-In Millwork */}
         <div className="closet-interior">
-          {/* Upper Hanging Bays: Long Coats/Dresses (Left) + Tops (Right) */}
           <div className="closet-row closet-row--upper">
             <div className="closet-bay closet-bay--long">
               <div className="closet-led-strip" />
@@ -182,7 +226,6 @@ export function ClosetView({
             </div>
           </div>
 
-          {/* Lower Bays: Pull-Out Trouser Rack (Left) + Shoes & Accessories Shelves (Right) */}
           <div className="closet-row closet-row--lower">
             <div className="closet-bay closet-bay--bottoms">
               <div className="closet-led-strip" />
@@ -221,7 +264,7 @@ export function ClosetView({
           </div>
         </div>
 
-        {/* 3D Animated Fluted Walnut Double Doors */}
+        {/* 3D Animated Fluted Double Doors */}
         <div
           className={`closet-doors-overlay ${doorsOpen ? 'open' : 'closed'}`}
           onClick={() => {
@@ -253,21 +296,58 @@ export function ClosetView({
         </div>
       </div>
 
-      {/* Bottom Built-in Drawer Base */}
-      <div className="closet-drawers" aria-hidden="true">
-        <div className="closet-drawer">
-          <span className="closet-drawer-pull" />
-          <span className="closet-drawer-tag">{locale === 'en' ? 'KNITWEAR & SILK' : locale === 'zh-TW' ? '針織疊放抽屜' : '针织叠放抽屉'}</span>
-        </div>
-        <div className="closet-drawer">
-          <span className="closet-drawer-pull" />
-          <span className="closet-drawer-tag">{locale === 'en' ? 'WATCHES & JEWELRY' : locale === 'zh-TW' ? '配飾收納格' : '配饰收纳格'}</span>
-        </div>
-        <div className="closet-drawer">
-          <span className="closet-drawer-pull" />
-          <span className="closet-drawer-tag">{locale === 'en' ? 'SEASONAL CARE' : locale === 'zh-TW' ? '換季香氛護理' : '换季香氛护理'}</span>
-        </div>
+      {/* Interactive Pull-Out Bottom Drawers */}
+      <div className="closet-drawers">
+        {drawerDefs.map((dr) => {
+          const isOpen = openDrawer === dr.id;
+          return (
+            <button
+              key={dr.id}
+              type="button"
+              id={`btn-closet-drawer-${dr.id}`}
+              className={`closet-drawer ${isOpen ? 'is-pulled' : ''}`}
+              onClick={() => setOpenDrawer((prev) => (prev === dr.id ? null : dr.id))}
+            >
+              <span className="closet-drawer-pull" />
+              <span className="closet-drawer-tag">
+                {dr.label} ({dr.items.length})
+                {isOpen ? (
+                  <ChevronUp size={12} style={{ marginLeft: 4, verticalAlign: '-2px' }} />
+                ) : (
+                  <ChevronDown size={12} style={{ marginLeft: 4, verticalAlign: '-2px' }} />
+                )}
+              </span>
+            </button>
+          );
+        })}
       </div>
+
+      {activeDrawerObj && (
+        <div className="closet-drawer-tray" role="region" aria-label={activeDrawerObj.label}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+            <span className="closet-bay-label" style={{ marginBottom: 0 }}>
+              {activeDrawerObj.label} · {activeDrawerObj.items.length}
+            </span>
+            <button
+              type="button"
+              className="btn-ghost"
+              style={{ padding: '3px 10px', fontSize: 11.5 }}
+              onClick={() => setOpenDrawer(null)}
+            >
+              {tc.closeDrawer}
+            </button>
+          </div>
+          {activeDrawerObj.items.length === 0 ? (
+            <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', padding: '12px 4px' }}>
+              {tc.emptyDrawer}
+            </div>
+          ) : (
+            <div className="closet-drawer-items">
+              {activeDrawerObj.items.map((item) => renderGarmentPiece(item, 'shelf'))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
