@@ -19,8 +19,10 @@ import {
   Calendar,
   Check,
   CloudSun,
+  DoorOpen,
   Globe,
   Heart,
+  LayoutGrid,
   LogIn,
   LogOut,
   Plus,
@@ -53,6 +55,7 @@ import {
   formatTempNumber,
 } from './i18n/translations.js';
 import { GarmentIllustration } from './components/GarmentIllustration.jsx';
+import { ClosetView } from './components/ClosetView.jsx';
 import { AddItemModal } from './components/AddItemModal.jsx';
 import { TryOnStudio } from './components/TryOnStudio.jsx';
 import { ProfileCard } from './components/ProfileCard.jsx';
@@ -112,6 +115,7 @@ export default function App() {
   });
 
   // UI state
+  const [wardrobeView, setWardrobeView] = useState('closet'); // 'closet' | 'grid'
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [searchText, setSearchText] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
@@ -775,10 +779,32 @@ export default function App() {
                   {t.wardrobe.desc(visibleWardrobeItems.length, archivedCount)}
                 </p>
               </div>
-              <button type="button" className="btn-primary" id="btn-add-item" onClick={() => setShowAddModal(true)}>
-                <Plus size={16} />
-                <span>{t.wardrobe.addBtn}</span>
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <div className="view-mode-switch" role="group" aria-label="Wardrobe view mode">
+                  <button
+                    type="button"
+                    id="btn-view-closet"
+                    className={`view-mode-btn ${wardrobeView === 'closet' ? 'active' : ''}`}
+                    onClick={() => setWardrobeView('closet')}
+                  >
+                    <DoorOpen size={14} />
+                    <span>{t.wardrobe.viewCloset}</span>
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-view-grid"
+                    className={`view-mode-btn ${wardrobeView === 'grid' ? 'active' : ''}`}
+                    onClick={() => setWardrobeView('grid')}
+                  >
+                    <LayoutGrid size={14} />
+                    <span>{t.wardrobe.viewGrid}</span>
+                  </button>
+                </div>
+                <button type="button" className="btn-primary" id="btn-add-item" onClick={() => setShowAddModal(true)}>
+                  <Plus size={16} />
+                  <span>{t.wardrobe.addBtn}</span>
+                </button>
+              </div>
             </div>
 
             <div className="filter-bar">
@@ -818,6 +844,27 @@ export default function App() {
               <div className="demo-banner" style={{ justifyContent: 'center', padding: '40px 20px' }}>
                 <span>{showArchived ? t.wardrobe.emptyArchived : t.wardrobe.emptyFiltered}</span>
               </div>
+            ) : wardrobeView === 'closet' ? (
+              <ClosetView
+                items={filteredItems}
+                currency={currency}
+                locale={locale}
+                t={t}
+                onSelectItem={(item) => setEditingItem(item)}
+                onAddItem={() => setShowAddModal(true)}
+                onTryOnItem={(item) => {
+                  setTryOnSlots((prev) => {
+                    if (item.category === 'dress') {
+                      return { ...prev, dress: item.id, top: null, bottom: null };
+                    }
+                    if (item.category === 'top' || item.category === 'bottom') {
+                      return { ...prev, [item.category]: item.id, dress: null };
+                    }
+                    return { ...prev, [item.category]: item.id };
+                  });
+                  setActiveTab('tryon');
+                }}
+              />
             ) : (
               <div className="garment-grid">
                 {filteredItems.map((item) => (
