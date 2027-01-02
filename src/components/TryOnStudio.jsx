@@ -427,46 +427,217 @@ export function TryOnStudio({
               />
             ) : portraitUrl ? (
               <>
-                <img
-                  src={portraitUrl}
-                  alt="用户人像试穿底图"
-                  style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#EFECE7' }}
-                />
+                <div
+                  style={{
+                    position: 'relative',
+                    height: '100%',
+                    aspectRatio: '3 / 4',
+                    maxWidth: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <img
+                    src={portraitUrl}
+                    alt="用户人像试穿底图"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      objectPosition: 'center top',
+                      display: 'block',
+                    }}
+                  />
 
-                {!showOriginalPortrait && (
-                  <>
-                    {!dressItem && topItem && (
-                      <div style={{ position: 'absolute', top: '22%', width: '44%', opacity: 0.92, pointerEvents: 'none', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.12))' }}>
-                        <GarmentIllustration silhouette={topItem.silhouette} colorHex={topItem.colorHex} imageUrl={topItem.imageUrl} alt={topItem.name} />
-                      </div>
-                    )}
-                    {!dressItem && bottomItem && (
-                      <div style={{ position: 'absolute', top: '48%', width: '42%', opacity: 0.92, pointerEvents: 'none', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.12))' }}>
-                        <GarmentIllustration silhouette={bottomItem.silhouette} colorHex={bottomItem.colorHex} imageUrl={bottomItem.imageUrl} alt={bottomItem.name} />
-                      </div>
-                    )}
-                    {dressItem && (
-                      <div style={{ position: 'absolute', top: '23%', width: '46%', opacity: 0.92, pointerEvents: 'none', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.14))' }}>
-                        <GarmentIllustration silhouette={dressItem.silhouette} colorHex={dressItem.colorHex} imageUrl={dressItem.imageUrl} alt={dressItem.name} />
-                      </div>
-                    )}
-                    {outerwearItem && (
-                      <div style={{ position: 'absolute', top: '21%', width: '49%', opacity: 0.9, pointerEvents: 'none', filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.16))' }}>
-                        <GarmentIllustration silhouette={outerwearItem.silhouette} colorHex={outerwearItem.colorHex} imageUrl={outerwearItem.imageUrl} alt={outerwearItem.name} />
-                      </div>
-                    )}
-                    {shoesItem && (
-                      <div style={{ position: 'absolute', bottom: '2%', width: '28%', opacity: 0.92, pointerEvents: 'none' }}>
-                        <GarmentIllustration silhouette={shoesItem.silhouette} colorHex={shoesItem.colorHex} imageUrl={shoesItem.imageUrl} alt={shoesItem.name} />
-                      </div>
-                    )}
-                    {accessoryItem && (
-                      <div style={{ position: 'absolute', top: '53%', right: '8%', width: '24%', opacity: 0.95, pointerEvents: 'none', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.14))' }}>
-                        <GarmentIllustration silhouette={accessoryItem.silhouette} colorHex={accessoryItem.colorHex} imageUrl={accessoryItem.imageUrl} alt={accessoryItem.name} />
-                      </div>
-                    )}
-                  </>
-                )}
+                  {!showOriginalPortrait && (
+                    <>
+                      {!dressItem && topItem && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: '17.5%',
+                            left: '50%',
+                            transform: 'translateX(-50%)',
+                            width: '54%',
+                            opacity: 0.94,
+                            pointerEvents: 'none',
+                            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.12))',
+                          }}
+                        >
+                          <GarmentIllustration
+                            silhouette={topItem.silhouette}
+                            colorHex={topItem.colorHex}
+                            imageUrl={topItem.imageUrl}
+                            alt={topItem.name}
+                            className="portrait-overlay-garment"
+                            hideShadow
+                          />
+                        </div>
+                      )}
+                      {!dressItem && bottomItem && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: '46%',
+                            left: '50%',
+                            transform: 'translateX(-50%)',
+                            width: '60%',
+                            opacity: 0.94,
+                            pointerEvents: 'none',
+                            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.12))',
+                          }}
+                        >
+                          <GarmentIllustration
+                            silhouette={bottomItem.silhouette}
+                            colorHex={bottomItem.colorHex}
+                            imageUrl={bottomItem.imageUrl}
+                            alt={bottomItem.name}
+                            className="portrait-overlay-garment"
+                            hideShadow
+                          />
+                        </div>
+                      )}
+                      {dressItem && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: '18%',
+                            left: '50%',
+                            transform: 'translateX(-50%)',
+                            width: '58%',
+                            opacity: 0.94,
+                            pointerEvents: 'none',
+                            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.14))',
+                          }}
+                        >
+                          <GarmentIllustration
+                            silhouette={dressItem.silhouette}
+                            colorHex={dressItem.colorHex}
+                            imageUrl={dressItem.imageUrl}
+                            alt={dressItem.name}
+                            className="portrait-overlay-garment"
+                            hideShadow
+                          />
+                        </div>
+                      )}
+                      {outerwearItem && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: '16.5%',
+                            left: '50%',
+                            transform: 'translateX(-50%)',
+                            width: '58%',
+                            opacity: 0.92,
+                            pointerEvents: 'none',
+                            filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.16))',
+                          }}
+                        >
+                          <GarmentIllustration
+                            silhouette={outerwearItem.silhouette}
+                            colorHex={outerwearItem.colorHex}
+                            imageUrl={outerwearItem.imageUrl}
+                            alt={outerwearItem.name}
+                            className="portrait-overlay-garment"
+                            hideShadow
+                          />
+                        </div>
+                      )}
+                      {shoesItem && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            bottom: '2.5%',
+                            left: '50%',
+                            transform: 'translateX(-50%)',
+                            width: '34%',
+                            opacity: 0.95,
+                            pointerEvents: 'none',
+                          }}
+                        >
+                          {shoesItem.imageUrl ? (
+                            <img
+                              src={shoesItem.imageUrl}
+                              alt={shoesItem.name}
+                              className="portrait-overlay-garment"
+                            />
+                          ) : (
+                            <svg
+                              viewBox="0 0 120 42"
+                              className="portrait-overlay-garment"
+                              role="img"
+                              aria-label={shoesItem.name}
+                            >
+                              {/* Left front-facing shoe */}
+                              <path
+                                d="M22 10 Q32 4 42 10 L46 31 Q32 37 16 31 Z"
+                                fill={shoesItem.colorHex || '#F4F3EF'}
+                                stroke="rgba(26,24,22,0.22)"
+                                strokeWidth="1.4"
+                              />
+                              <path
+                                d="M16 28 L46 28 L45 34 L17 34 Z"
+                                fill={shoesItem.silhouette === 'loafers' ? '#2A2622' : '#D4C8B8'}
+                                opacity="0.88"
+                              />
+                              {shoesItem.silhouette !== 'loafers' && (
+                                <path
+                                  d="M27 14 L37 14 M26 19 L38 19"
+                                  stroke="rgba(26,24,22,0.35)"
+                                  strokeWidth="1.3"
+                                  strokeLinecap="round"
+                                />
+                              )}
+                              {/* Right front-facing shoe */}
+                              <path
+                                d="M78 10 Q88 4 98 10 L104 31 Q88 37 74 31 Z"
+                                fill={shoesItem.colorHex || '#F4F3EF'}
+                                stroke="rgba(26,24,22,0.22)"
+                                strokeWidth="1.4"
+                              />
+                              <path
+                                d="M74 28 L104 28 L103 34 L75 34 Z"
+                                fill={shoesItem.silhouette === 'loafers' ? '#2A2622' : '#D4C8B8'}
+                                opacity="0.88"
+                              />
+                              {shoesItem.silhouette !== 'loafers' && (
+                                <path
+                                  d="M83 14 L93 14 M82 19 L94 19"
+                                  stroke="rgba(26,24,22,0.35)"
+                                  strokeWidth="1.3"
+                                  strokeLinecap="round"
+                                />
+                              )}
+                            </svg>
+                          )}
+                        </div>
+                      )}
+                      {accessoryItem && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: '51%',
+                            right: '10%',
+                            width: '25%',
+                            opacity: 0.95,
+                            pointerEvents: 'none',
+                            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.14))',
+                          }}
+                        >
+                          <GarmentIllustration
+                            silhouette={accessoryItem.silhouette}
+                            colorHex={accessoryItem.colorHex}
+                            imageUrl={accessoryItem.imageUrl}
+                            alt={accessoryItem.name}
+                            className="portrait-overlay-garment"
+                            hideShadow
+                          />
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
 
                 <div
                   style={{
@@ -474,6 +645,7 @@ export function TryOnStudio({
                     left: 10,
                     right: 10,
                     bottom: 10,
+                    zIndex: 5,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -539,7 +711,19 @@ export function TryOnStudio({
                       imageUrl={slot.item.imageUrl}
                       alt={slot.item.name}
                     />
-                    <span style={{ fontSize: 11.5, fontWeight: 500 }}>{slot.item.name.slice(0, 8)}</span>
+                    <span
+                      title={slot.item.name}
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: 500,
+                        maxWidth: '100%',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {slot.item.name}
+                    </span>
                   </>
                 ) : (
                   <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>未选择</span>

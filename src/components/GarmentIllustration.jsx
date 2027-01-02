@@ -9,7 +9,14 @@ function shadeHex(hex, percent) {
   return `rgb(${r},${g},${b})`;
 }
 
-export function GarmentIllustration({ silhouette = 'sweater', colorHex = '#B89572', imageUrl = '', alt = '', className = '' }) {
+export function GarmentIllustration({
+  silhouette = 'sweater',
+  colorHex = '#B89572',
+  imageUrl = '',
+  alt = '',
+  className = '',
+  hideShadow = false,
+}) {
   if (imageUrl) {
     return <img src={imageUrl} alt={alt} className={`garment-photo ${className}`} />;
   }
@@ -153,7 +160,7 @@ export function GarmentIllustration({ silhouette = 'sweater', colorHex = '#B8957
 
   return (
     <svg viewBox="0 0 200 220" className={`garment-svg ${className}`} role="img" aria-label={alt || silhouette}>
-      <ellipse cx="100" cy="206" rx="54" ry="6" fill="rgba(26,24,22,0.06)" />
+      {!hideShadow && <ellipse cx="100" cy="206" rx="54" ry="6" fill="rgba(26,24,22,0.06)" />}
       {renderShape()}
     </svg>
   );
