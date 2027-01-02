@@ -2,19 +2,45 @@
   <view class="header">
     <view>
       <view class="title">虚拟试穿</view>
-      <view class="subtitle">自由叠穿组合 · 实时评估色彩和谐度</view>
+      <view class="subtitle">内置虚拟人物模型 · 实时叠穿与色彩评估</view>
     </view>
-    <button class="btn-ghost" bindtap="onRandomize">换一组</button>
+    <view class="header-actions">
+      <button class="btn-ghost" bindtap="onClearAll">清空试穿</button>
+      <button class="btn-ghost" bindtap="onRandomize">换一组</button>
+    </view>
   </view>
 
   <view class="card tryon-stage">
-    <view class="row-between" style="margin-bottom: 18rpx;">
+    <view class="row-between" style="margin-bottom: 14rpx;">
       <text class="badge-sage">色彩和谐 {{harmony}}%</text>
       <button class="btn-ghost" bindtap="onChoosePortrait">{{portraitUrl ? '更换底图' : '上传人像底图'}}</button>
     </view>
 
-    <view wx:if="{{portraitUrl}}" class="portrait-wrap">
-      <image src="{{portraitUrl}}" mode="aspectFill" class="portrait-img" />
+    <scroll-view scroll-x="true" class="pill-scroll" style="margin-bottom: 16rpx;">
+      <view
+        wx:for="{{avatarPresets}}"
+        wx:key="id"
+        class="pill {{!portraitUrl && avatarPreset === item.id ? 'active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onSelectAvatarPreset"
+      >
+        {{item.label}}
+      </view>
+    </scroll-view>
+
+    <!-- Portrait mode vs default Stylized Virtual Character Model (never empty even when cleared) -->
+    <view wx:if="{{portraitUrl}}" class="avatar-stage-box">
+      <image src="{{portraitUrl}}" mode="aspectFit" class="portrait-img" />
+      <view class="stage-overlay-top">
+        <text class="stage-badge">人像底图 · 已载入</text>
+        <text class="stage-switch-btn" bindtap="onClearPortrait">切回虚拟人物</text>
+      </view>
+    </view>
+    <view wx:else class="avatar-stage-box">
+      <canvas type="2d" id="virtual-avatar-canvas" class="avatar-canvas"></canvas>
+      <view class="stage-overlay-bottom">
+        <text class="stage-badge">{{hasCustomTryOn ? '虚拟人物 · 实时试穿中' : '虚拟人物 · 默认基础穿搭'}}</text>
+      </view>
     </view>
 
     <view class="board-grid">

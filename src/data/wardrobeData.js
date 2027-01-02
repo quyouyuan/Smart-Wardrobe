@@ -481,6 +481,8 @@ export function generateRecommendations(
     fitPreference = 'regular',
     avoidColors = [],
     avoidElements = '',
+    locale = 'zh-CN',
+    tempUnit = 'C',
   }
 ) {
   const outerwear = items.filter((i) => i.category === 'outerwear');
@@ -518,6 +520,50 @@ export function generateRecommendations(
   for (const dress of dresses.slice(0, 3)) {
     candidates.push(needsOuterwear && outerwear[0] ? [outerwear[0], dress] : [dress]);
   }
+
+  const tempLabel = tempUnit === 'F' ? `${Math.round((tempC * 9) / 5 + 32)}°F` : `${Math.round(tempC)}°C`;
+  const EN_STYLE = {
+    minimalist: 'Minimalist',
+    business: 'Smart Business',
+    casual: 'Relaxed Casual',
+    street: 'Urban Street',
+    vintage: 'Modern Vintage',
+    sporty: 'Athleisure',
+  };
+  const TW_STYLE = {
+    minimalist: '極簡質感',
+    business: '知性通勤',
+    casual: '鬆弛休閒',
+    street: '都市街頭',
+    vintage: '復古摩登',
+    sporty: '輕運動風',
+  };
+  const EN_COLOR = {
+    暖驼色: 'Warm Camel',
+    象牙白: 'Ivory',
+    炭灰色: 'Charcoal',
+    深海军蓝: 'Deep Navy',
+    曜石黑: 'Obsidian',
+    鼠尾草绿: 'Sage Green',
+    燕麦米: 'Oatmeal',
+    酒红色: 'Burgundy',
+    丹宁蓝: 'Denim Blue',
+    雾霾粉: 'Dusty Rose',
+    琥珀棕: 'Amber Brown',
+    浅灰蓝: 'Slate Blue',
+  };
+  const EN_SKIN = {
+    warm: 'warm undertone',
+    cool: 'cool undertone',
+    neutral: 'neutral undertone',
+    olive: 'olive undertone',
+  };
+  const TW_SKIN = {
+    warm: '暖調膚色',
+    cool: '冷調膚色',
+    neutral: '中性膚色',
+    olive: '自然橄欖肌',
+  };
 
   const scored = candidates.map((combo, idx) => {
     const picked = [...combo];
@@ -581,14 +627,38 @@ export function generateRecommendations(
       )
     );
     const primary = picked[0];
-    const title = `${primary.colorName}${STYLE_LABELS[dominantStyle] || '日常'}组合`;
 
-    const reasonParts = [
-      `${tempC}°C ${weatherTag === 'rain' ? '雨天' : '适宜温度'}下保暖度匹配 ${Math.round(warmthScore)}%`,
-      `${neutralCount} 件中性色构建色阶`,
-    ];
-    if (skinMatches > 0) reasonParts.push(`契合${SKIN_TONE_LABELS[skinTone] || '中性肤色'}`);
-    if (avoidColorHits > 0) reasonParts.push(`含 ${avoidColorHits} 件避雷色`);
+    let title;
+    let reason;
+    if (locale === 'en') {
+      const colorEn = EN_COLOR[primary.colorName] || primary.colorName;
+      title = `${colorEn} ${EN_STYLE[dominantStyle] || 'Daily'} Look`;
+      const parts = [
+        `${Math.round(warmthScore)}% warmth fit for ${tempLabel}${weatherTag === 'rain' ? ' rain' : ''}`,
+        `${neutralCount} neutral anchor piece${neutralCount === 1 ? '' : 's'}`,
+      ];
+      if (skinMatches > 0) parts.push(`flatters ${EN_SKIN[skinTone] || 'neutral undertone'}`);
+      if (avoidColorHits > 0) parts.push(`${avoidColorHits} avoided color${avoidColorHits === 1 ? '' : 's'}`);
+      reason = `${parts.join(', ')}.`;
+    } else if (locale === 'zh-TW') {
+      title = `${primary.colorName}${TW_STYLE[dominantStyle] || '日常'}組合`;
+      const parts = [
+        `${tempLabel} ${weatherTag === 'rain' ? '雨天' : '適宜溫度'}下保暖度契合 ${Math.round(warmthScore)}%`,
+        `${neutralCount} 件中性色建構色階`,
+      ];
+      if (skinMatches > 0) parts.push(`契合${TW_SKIN[skinTone] || '中性膚色'}`);
+      if (avoidColorHits > 0) parts.push(`含 ${avoidColorHits} 件避雷色`);
+      reason = `${parts.join('，')}。`;
+    } else {
+      title = `${primary.colorName}${STYLE_LABELS[dominantStyle] || '日常'}组合`;
+      const parts = [
+        `${tempLabel} ${weatherTag === 'rain' ? '雨天' : '适宜温度'}下保暖度匹配 ${Math.round(warmthScore)}%`,
+        `${neutralCount} 件中性色构建色阶`,
+      ];
+      if (skinMatches > 0) parts.push(`契合${SKIN_TONE_LABELS[skinTone] || '中性肤色'}`);
+      if (avoidColorHits > 0) parts.push(`含 ${avoidColorHits} 件避雷色`);
+      reason = `${parts.join('，')}。`;
+    }
 
     return {
       key: picked.map((i) => i.id).join('__'),
@@ -602,7 +672,7 @@ export function generateRecommendations(
       score,
       warmthScore: Math.round(warmthScore),
       harmonyScore: Math.round(harmonyScore),
-      reason: `${reasonParts.join('，')}。`,
+      reason,
     };
   });
 

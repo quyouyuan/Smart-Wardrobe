@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { User, Check } from 'lucide-react';
-import { COLOR_PALETTE, FIT_LABELS, SKIN_TONE_LABELS } from '../data/wardrobeData.js';
+import { COLOR_PALETTE } from '../data/wardrobeData.js';
+import { TRANSLATIONS } from '../i18n/translations.js';
 
 const SIZE_OPTIONS = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
-export function ProfileCard({ prefs, onSave }) {
+export function ProfileCard({ prefs, onSave, locale = 'zh-CN' }) {
+  const dict = TRANSLATIONS[locale] || TRANSLATIONS['zh-CN'];
+  const tp = dict.profile;
+  const colorMap = dict.colors || {};
+
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     heightCm: prefs.heightCm ?? 168,
@@ -74,21 +79,19 @@ export function ProfileCard({ prefs, onSave }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <User size={18} color="var(--accent)" />
           <div>
-            <h3 style={{ fontSize: 16, fontWeight: 600 }}>个人身型与风格档案</h3>
-            <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-              保存后将自动参与穿搭推荐的肤色配色、版型、保暖偏好与避雷降权计算。
-            </p>
+            <h3 style={{ fontSize: 16, fontWeight: 600 }}>{tp.title}</h3>
+            <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>{tp.desc}</p>
           </div>
         </div>
         <button type="submit" className="btn-primary" disabled={saving}>
           <Check size={14} />
-          {saving ? '保存中...' : '保存档案'}
+          {saving ? tp.saving : tp.saveBtn}
         </button>
       </div>
 
       <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
         <div className="form-field">
-          <label htmlFor="profile-height">身高 (cm)</label>
+          <label htmlFor="profile-height">{tp.height}</label>
           <input
             id="profile-height"
             type="number"
@@ -101,7 +104,7 @@ export function ProfileCard({ prefs, onSave }) {
         </div>
 
         <div className="form-field">
-          <label htmlFor="profile-weight">体重 (kg)</label>
+          <label htmlFor="profile-weight">{tp.weight}</label>
           <input
             id="profile-weight"
             type="number"
@@ -114,7 +117,7 @@ export function ProfileCard({ prefs, onSave }) {
         </div>
 
         <div className="form-field">
-          <label htmlFor="profile-size">常用尺码</label>
+          <label htmlFor="profile-size">{tp.size}</label>
           <select
             id="profile-size"
             className="form-select"
@@ -128,35 +131,35 @@ export function ProfileCard({ prefs, onSave }) {
         </div>
 
         <div className="form-field">
-          <label htmlFor="profile-skin">肤色冷暖</label>
+          <label htmlFor="profile-skin">{tp.skinTone}</label>
           <select
             id="profile-skin"
             className="form-select"
             value={form.skinTone}
             onChange={(e) => setForm({ ...form, skinTone: e.target.value })}
           >
-            {Object.entries(SKIN_TONE_LABELS).map(([k, v]) => (
+            {Object.entries(tp.skinTones).map(([k, v]) => (
               <option key={k} value={k}>{v}</option>
             ))}
           </select>
         </div>
 
         <div className="form-field">
-          <label htmlFor="profile-fit">偏好版型</label>
+          <label htmlFor="profile-fit">{tp.fit}</label>
           <select
             id="profile-fit"
             className="form-select"
             value={form.fitPreference}
             onChange={(e) => setForm({ ...form, fitPreference: e.target.value })}
           >
-            {Object.entries(FIT_LABELS).map(([k, v]) => (
+            {Object.entries(tp.fits).map(([k, v]) => (
               <option key={k} value={k}>{v}</option>
             ))}
           </select>
         </div>
 
         <div className="form-field">
-          <label htmlFor="profile-warmth">体感偏好：{form.warmthBias > 0 ? `偏怕冷 (+${form.warmthBias})` : form.warmthBias < 0 ? `偏怕热 (${form.warmthBias})` : '适中 (0)'}</label>
+          <label htmlFor="profile-warmth">{tp.warmthLabel(form.warmthBias)}</label>
           <input
             id="profile-warmth"
             type="range"
@@ -171,7 +174,7 @@ export function ProfileCard({ prefs, onSave }) {
 
       <div style={{ marginTop: 16 }}>
         <label style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--ink-secondary)', display: 'block', marginBottom: 8 }}>
-          避雷颜色（选中后将在推荐中降权）
+          {tp.avoidColors}
         </label>
         <div className="pill-group">
           {COLOR_PALETTE.map((c) => {
@@ -185,7 +188,7 @@ export function ProfileCard({ prefs, onSave }) {
                 onClick={() => toggleAvoidColor(c.name)}
               >
                 <span className="color-dot" style={{ background: c.hex, width: 10, height: 10 }} />
-                <span>{c.name}</span>
+                <span>{colorMap[c.name] || c.name}</span>
               </button>
             );
           })}
@@ -193,11 +196,11 @@ export function ProfileCard({ prefs, onSave }) {
       </div>
 
       <div className="form-field" style={{ marginTop: 14 }}>
-        <label htmlFor="profile-avoid-elements">避雷元素 / 材质关键词（用逗号分隔）</label>
+        <label htmlFor="profile-avoid-elements">{tp.avoidElements}</label>
         <input
           id="profile-avoid-elements"
           className="form-input"
-          placeholder="例如：亮片, 豹纹, 化纤, 紧身"
+          placeholder={tp.avoidPlaceholder}
           maxLength={120}
           value={form.avoidElements}
           onChange={(e) => setForm({ ...form, avoidElements: e.target.value })}

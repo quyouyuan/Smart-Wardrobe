@@ -573,6 +573,8 @@ export default function App() {
         fitPreference: prefs.fitPreference || 'regular',
         avoidColors: prefs.avoidColors || [],
         avoidElements: prefs.avoidElements || '',
+        locale,
+        tempUnit,
       }),
     [
       visibleWardrobeItems,
@@ -585,6 +587,8 @@ export default function App() {
       prefs.fitPreference,
       prefs.avoidColors,
       prefs.avoidElements,
+      locale,
+      tempUnit,
     ]
   );
 
@@ -1111,7 +1115,7 @@ export default function App() {
               </div>
             </div>
 
-            <ProfileCard prefs={prefs} onSave={handleSaveProfile} />
+            <ProfileCard prefs={prefs} onSave={handleSaveProfile} locale={locale} />
 
             <div className="insights-grid">
               <div className="insight-card">
@@ -1159,18 +1163,16 @@ export default function App() {
               <div className="insight-card">
                 <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 14 }}>{t.insights.gapsTitle}</h3>
                 <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-                  <li style={{ display: 'flex', gap: 8 }}>
-                    <Check size={16} color="var(--sage)" style={{ flexShrink: 0, marginTop: 2 }} />
-                    <span>你的中性色基础款占比健康，可轻松组合出 18+ 套不重样通勤穿搭。</span>
-                  </li>
-                  <li style={{ display: 'flex', gap: 8 }}>
-                    <Sparkles size={16} color="var(--accent)" style={{ flexShrink: 0, marginTop: 2 }} />
-                    <span>建议补充 1 件亮色丝巾或针织披肩作为点缀，提升极简造型的层次记忆点。</span>
-                  </li>
-                  <li style={{ display: 'flex', gap: 8 }}>
-                    <Sparkles size={16} color="var(--accent)" style={{ flexShrink: 0, marginTop: 2 }} />
-                    <span>雨季穿搭建议增加防水短靴或防泼水长风衣，提高 12–18°C 阴雨天的匹配度。</span>
-                  </li>
+                  {(t.insights.gaps || []).map((tip, idx) => (
+                    <li key={idx} style={{ display: 'flex', gap: 8 }}>
+                      {idx === 0 ? (
+                        <Check size={16} color="var(--sage)" style={{ flexShrink: 0, marginTop: 2 }} />
+                      ) : (
+                        <Sparkles size={16} color="var(--accent)" style={{ flexShrink: 0, marginTop: 2 }} />
+                      )}
+                      <span>{tip}</span>
+                    </li>
+                  ))}
                 </ul>
               </div>
             </div>
@@ -1178,6 +1180,7 @@ export default function App() {
             <AccountComplianceCard
               user={user}
               currency={currency}
+              locale={locale}
               itemCount={activeItems.length}
               onExportData={handleExportData}
               onEraseData={handleEraseData}
@@ -1200,16 +1203,16 @@ export default function App() {
           color: 'var(--ink-muted)',
         }}
       >
-        <span>© 2027 Smart Wardrobe · AI 智能衣橱与穿搭工作室</span>
+        <span>{t.footer.copyright}</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <button type="button" onClick={() => setLegalModal('privacy')} style={{ color: 'var(--ink-secondary)' }}>
-            隐私政策
+            {t.footer.privacy}
           </button>
           <button type="button" onClick={() => setLegalModal('terms')} style={{ color: 'var(--ink-secondary)' }}>
-            服务条款
+            {t.footer.terms}
           </button>
           <button type="button" onClick={handleExportData} style={{ color: 'var(--ink-secondary)' }}>
-            导出数据
+            {t.footer.exportData}
           </button>
         </div>
       </footer>
