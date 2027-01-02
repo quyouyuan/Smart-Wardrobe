@@ -40,7 +40,7 @@ export function LookbookPanel({
 
         return (
           <article key={outfit.id} className="outfit-card lookbook-card">
-            <div className="outfit-card-head">
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <h3 style={{ fontSize: 16, fontWeight: 600 }}>{outfit.title}</h3>
@@ -58,25 +58,27 @@ export function LookbookPanel({
                   {createdDate ? ` · ${createdDate}` : ''}
                 </div>
               </div>
-              <span className="score-badge">
+              <span className="score-badge" style={{ flexShrink: 0 }}>
                 <Sparkles size={12} />
                 {t.recommend.matchScore(outfit.score || 92)}
               </span>
             </div>
 
             {outfit.notes && (
-              <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginBottom: 12 }}>{outfit.notes}</p>
+              <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>{outfit.notes}</p>
             )}
 
-            <div className="outfit-thumbs">
+            <div className="outfit-items-strip">
               {resolvedItems.map((item) => (
-                <div key={item.id} className="outfit-mini-box">
-                  <GarmentIllustration
-                    silhouette={item.silhouette}
-                    colorHex={item.colorHex}
-                    imageUrl={item.imageUrl}
-                    alt={item.name}
-                  />
+                <div key={item.id} className="outfit-mini-item">
+                  <div className="outfit-mini-box">
+                    <GarmentIllustration
+                      silhouette={item.silhouette}
+                      colorHex={item.colorHex}
+                      imageUrl={item.imageUrl}
+                      alt={item.name}
+                    />
+                  </div>
                   <span className="outfit-mini-name">{item.colorName}</span>
                 </div>
               ))}

@@ -25,6 +25,10 @@ export function PackingPlanner({ items, t, tempUnit = 'C', onTryOn }) {
 
   useEffect(() => {
     let active = true;
+    const cityMeta = CITIES.find((c) => c.key === cityKey);
+    if (cityMeta) {
+      setDestWeather((prev) => ({ ...prev, cityKey, cityName: cityMeta.label }));
+    }
     fetch(`/api/weather?city=${encodeURIComponent(cityKey)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -276,8 +280,10 @@ export function PackingPlanner({ items, t, tempUnit = 'C', onTryOn }) {
                 </div>
                 <div className="packing-day-thumbs">
                   {dayLook.items.map((it) => (
-                    <div key={it.id} className="outfit-mini-box" style={{ minWidth: 68 }}>
-                      <GarmentIllustration silhouette={it.silhouette} colorHex={it.colorHex} imageUrl={it.imageUrl} alt={it.name} />
+                    <div key={it.id} className="outfit-mini-item" style={{ minWidth: 74 }}>
+                      <div className="outfit-mini-box">
+                        <GarmentIllustration silhouette={it.silhouette} colorHex={it.colorHex} imageUrl={it.imageUrl} alt={it.name} />
+                      </div>
                       <span className="outfit-mini-name">{it.colorName}</span>
                     </div>
                   ))}
