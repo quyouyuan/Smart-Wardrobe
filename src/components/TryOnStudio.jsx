@@ -452,37 +452,14 @@ export function TryOnStudio({
 
                   {!showOriginalPortrait && (
                     <>
-                      {!dressItem && topItem && (
-                        <div
-                          style={{
-                            position: 'absolute',
-                            top: '17.5%',
-                            left: '50%',
-                            transform: 'translateX(-50%)',
-                            width: '54%',
-                            opacity: 0.94,
-                            pointerEvents: 'none',
-                            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.12))',
-                          }}
-                        >
-                          <GarmentIllustration
-                            silhouette={topItem.silhouette}
-                            colorHex={topItem.colorHex}
-                            imageUrl={topItem.imageUrl}
-                            alt={topItem.name}
-                            className="portrait-overlay-garment"
-                            hideShadow
-                          />
-                        </div>
-                      )}
                       {!dressItem && bottomItem && (
                         <div
                           style={{
                             position: 'absolute',
-                            top: '46%',
+                            top: bottomItem.silhouette === 'skirt' ? '46%' : '46.5%',
                             left: '50%',
                             transform: 'translateX(-50%)',
-                            width: '60%',
+                            width: bottomItem.silhouette === 'skirt' ? '48%' : '57%',
                             opacity: 0.94,
                             pointerEvents: 'none',
                             filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.12))',
@@ -498,11 +475,34 @@ export function TryOnStudio({
                           />
                         </div>
                       )}
+                      {!dressItem && topItem && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: '20%',
+                            left: '50%',
+                            transform: 'translateX(-50%)',
+                            width: '50%',
+                            opacity: 0.94,
+                            pointerEvents: 'none',
+                            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.12))',
+                          }}
+                        >
+                          <GarmentIllustration
+                            silhouette={topItem.silhouette}
+                            colorHex={topItem.colorHex}
+                            imageUrl={topItem.imageUrl}
+                            alt={topItem.name}
+                            className="portrait-overlay-garment"
+                            hideShadow
+                          />
+                        </div>
+                      )}
                       {dressItem && (
                         <div
                           style={{
                             position: 'absolute',
-                            top: '18%',
+                            top: '19%',
                             left: '50%',
                             transform: 'translateX(-50%)',
                             width: '58%',
@@ -525,11 +525,11 @@ export function TryOnStudio({
                         <div
                           style={{
                             position: 'absolute',
-                            top: '16.5%',
+                            top: '19.5%',
                             left: '50%',
                             transform: 'translateX(-50%)',
-                            width: '58%',
-                            opacity: 0.92,
+                            width: '50%',
+                            opacity: 0.93,
                             pointerEvents: 'none',
                             filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.16))',
                           }}
@@ -548,11 +548,11 @@ export function TryOnStudio({
                         <div
                           style={{
                             position: 'absolute',
-                            bottom: '2.5%',
+                            bottom: '3%',
                             left: '50%',
                             transform: 'translateX(-50%)',
-                            width: '34%',
-                            opacity: 0.95,
+                            width: '28%',
+                            opacity: 0.96,
                             pointerEvents: 'none',
                           }}
                         >
@@ -618,8 +618,8 @@ export function TryOnStudio({
                           style={{
                             position: 'absolute',
                             top: '51%',
-                            right: '10%',
-                            width: '25%',
+                            right: '11%',
+                            width: '22%',
                             opacity: 0.95,
                             pointerEvents: 'none',
                             filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.14))',
@@ -644,7 +644,7 @@ export function TryOnStudio({
                     position: 'absolute',
                     left: 10,
                     right: 10,
-                    bottom: 10,
+                    top: 10,
                     zIndex: 5,
                     display: 'flex',
                     alignItems: 'center',
